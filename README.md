@@ -1,32 +1,25 @@
-# ProjectFlow Student Submission
+# iTsis / ProjectFlow
 
-ระบบส่งโครงงานและระบบคำร้องออนไลน์สำหรับนักเรียน อาจารย์ที่ปรึกษา และผู้ดูแลระบบ
+ระบบติดตามและส่งโครงงานนิสิต ใช้ Google Sheets เป็นฐานข้อมูล Google Drive เก็บไฟล์ Google Apps Script เป็น API และ Vercel แสดงหน้าเว็บ
 
-## Structure
+## การทำงาน
 
-- `index.html` หน้าเข้าสู่ระบบที่วางไว้หน้า repo เพื่อให้อ่านโค้ดง่าย
-- `student.html` หน้านักเรียนสำหรับส่งงานและยื่นคำร้องทั่วไป
-- `advisor.html` หน้าอาจารย์สำหรับตรวจงานและเซ็นคำร้อง
-- `admin.html` หน้าแอดมินสำหรับจัดการระบบและเซ็นลำดับสุดท้าย
-- `requests.html` หน้าคำร้องออนไลน์แบบแยกสำหรับนำเสนอ workflow
-- `outputs/student-work-submission-new/` contains the real source HTML, CSS, JS, and Apps Script files.
-- `scripts/build-static.js` copies deployable frontend files to `dist/`.
-- `Code.gs` and `appsscript.json` inside the source folder are for Google Apps Script setup.
+- นิสิตเข้าสู่ระบบด้วยรหัสนิสิตและรหัสผ่านใน `NEW_Users` สมาชิกคนใดในกลุ่มส่งงานได้
+- งานมี 3 ระยะ: รายงานความก้าวหน้า โครงร่าง และรายงานฉบับสมบูรณ์ ต้องอนุมัติระยะก่อนจึงส่งระยะถัดไปได้
+- การส่งใหม่เพิ่มเวอร์ชันใน `NEW_Submissions` ไฟล์เก่าบน Drive คงอยู่ หน้าเว็บแสดงเวอร์ชันล่าสุด
+- ที่ปรึกษาหลักตรวจและตอบกลับได้ ที่ปรึกษาร่วมดูอย่างเดียว สิทธิ์คำนวณแยกตามโครงงาน
+- แอดมินตั้งกำหนดส่งระดับนาทีและดูตารางโครงงานที่กำลังดำเนินการหรือเสร็จแล้ว
+- งานอัตโนมัติแจ้งเตือนล่วงหน้า 7 และ 3 วันสำหรับระยะที่ยังไม่อนุมัติ ส่งอีเมลเฉพาะบัญชีที่มีอีเมล และสร้างกิจกรรม Calendar เมื่อบันทึกกำหนดส่ง
 
-## Request Signature Flow
+ระบบคำร้องถูกนำออกจากหน้าเว็บและ API สำหรับการใช้งานใหม่ ข้อมูลเก่าในชีต `NEW_Requests` ยังเก็บไว้
 
-คำร้องใหม่ต้องให้เจ้าของเรื่องเซ็นเอกสารก่อน จากนั้นระบบจะส่งอีเมลตามลำดับ: เพื่อนร่วมโครงงาน → อาจารย์ที่ปรึกษาหลัก → อาจารย์ที่ปรึกษาร่วม → อาจารย์ที่ปรึกษาโรงเรียน → แอดมิน
+## ติดตั้ง
 
-## Deploy
+1. ใช้ `outputs/student-work-submission-new/Code.gs` และ `appsscript.json` ในโครงการ Apps Script ที่เชื่อมกับชีต
+2. Deploy Apps Script เป็น Web App โดยรันด้วยบัญชีเจ้าของระบบและกำหนดสิทธิ์ให้หน้าเว็บเรียก API ได้
+3. ตั้ง `PROJECTFLOW_APPS_SCRIPT_URL` ใน Vercel หรือแก้ `config.js` ให้ชี้ไปที่ `/exec` ที่ deploy แล้ว
+4. รัน `node scripts/build-static.js` เพื่อสร้าง `dist/` (Vercel ใช้ `npm run build`)
+5. ในหน้าแอดมิน ตั้งกำหนดส่งแต่ละระยะ และกดติดตั้งงานแจ้งเตือนอัตโนมัติหนึ่งครั้ง
+6. เติมอีเมล NU Account ใน `NEW_Users` เมื่อได้รับข้อมูลจริง เพื่อเปิดการส่งอีเมลถึงนิสิต
 
-Vercel runs:
-
-```bash
-npm run build
-```
-
-The deployed static site is generated into `dist/`.
-
-## Backend Setup
-
-Deploy `outputs/student-work-submission-new/Code.gs` as a Google Apps Script Web App, then put the `/exec` URL into `outputs/student-work-submission-new/config.js` or set `APPS_SCRIPT_URL` during build.
+รหัสผ่านนิสิตเดิมในชีตยังคงอยู่ ระบบสร้างรหัสให้เฉพาะบัญชีที่ยังไม่มีเท่านั้น จำกัดสิทธิ์เข้าถึงชีตบัญชีผู้ใช้

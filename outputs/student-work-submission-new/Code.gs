@@ -35,11 +35,15 @@ var SHEETS = {
   },
   projectProgress: {
     name: 'ProjectProgress',
-    headers: ['projectProgressId', 'projectId', 'processId', 'status', 'percent', 'dueDate', 'startedAt', 'submittedAt', 'reviewedAt', 'completedAt', 'ownerId', 'reviewerId', 'submissionId', 'note', 'updatedAt']
+    headers: ['projectProgressId', 'projectId', 'processId', 'status', 'percent', 'dueDate', 'startedAt', 'submittedAt', 'reviewedAt', 'completedAt', 'ownerId', 'reviewerId', 'submissionId', 'note', 'calendarEventId', 'updatedAt']
   },
   submissions: {
     name: 'Submissions',
-    headers: ['submissionId', 'projectId', 'studentId', 'studentNames', 'title', 'workType', 'fileUrl', 'note', 'status', 'reviewerId', 'reviewerName', 'reviewerNote', 'createdAt', 'updatedAt', 'fileName', 'driveFileId']
+    headers: ['submissionId', 'projectId', 'stageId', 'version', 'studentId', 'studentNames', 'title', 'workType', 'fileUrl', 'note', 'status', 'reviewerId', 'reviewerName', 'reviewerNote', 'createdAt', 'updatedAt', 'fileName', 'driveFileId']
+  },
+  deadlineNotifications: {
+    name: 'DeadlineNotifications',
+    headers: ['notificationId', 'projectId', 'processId', 'daysBefore', 'dueDate', 'recipients', 'sentAt']
   },
   requests: {
     name: 'Requests',
@@ -55,16 +59,16 @@ var DATA_OPTIONS = {
   projectStatus: ['กำลังดำเนินการ', 'ส่งงานแล้ว', 'รอตรวจ', 'อนุมัติ', 'ขอแก้ไข', 'เสร็จสิ้น'],
   progressStatus: ['not_started', 'in_progress', 'submitted', 'reviewing', 'revision', 'approved', 'completed'],
   expertRole: ['advisor', 'co_advisor', 'school_advisor', 'external_expert', 'content_expert', 'methodology_expert'],
-  workType: ['ข้อเสนอโครงงาน', 'รายงานความก้าวหน้า', 'บทที่ 1-3', 'รูปเล่มสมบูรณ์', 'สไลด์นำเสนอ']
+  workType: ['รายงานความก้าวหน้า', 'ข้อเสนอโครงงาน', 'รายงานฉบับสมบูรณ์']
 };
 
 var DEFAULT_PROGRESS_STEPS = [
-  { processId: 'proposal', stepOrder: 1, title: 'โครงร่าง (Proposal)', description: 'ส่งและตรวจโครงร่างโครงงาน', workType: 'ข้อเสนอโครงงาน', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 1, active: 'TRUE' },
-  { processId: 'progress_1', stepOrder: 2, title: 'รายงานความก้าวหน้า', description: 'ส่งรายงานความก้าวหน้ารอบแรก', workType: 'รายงานความก้าวหน้า', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 2, active: 'TRUE' },
-  { processId: 'chapter_1_3', stepOrder: 3, title: 'บทที่ 1-3', description: 'ส่งเอกสารบทที่ 1-3 เพื่อให้อาจารย์ตรวจ', workType: 'บทที่ 1-3', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 3, active: 'TRUE' },
-  { processId: 'final_report', stepOrder: 4, title: 'รายงานฉบับสมบูรณ์', description: 'ส่งเล่มสมบูรณ์ของโครงงาน', workType: 'รูปเล่มสมบูรณ์', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 4, active: 'TRUE' },
-  { processId: 'presentation', stepOrder: 5, title: 'สไลด์นำเสนอ', description: 'ส่งไฟล์สำหรับการนำเสนอหรือสอบป้องกัน', workType: 'สไลด์นำเสนอ', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 5, active: 'TRUE' }
+  { processId: 'progress_1', stepOrder: 1, title: 'รายงานความก้าวหน้า (Progress Report)', description: 'ส่งรายงานความก้าวหน้าเพื่อให้อาจารย์ตรวจ', workType: 'รายงานความก้าวหน้า', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 1, active: 'TRUE' },
+  { processId: 'proposal', stepOrder: 2, title: 'โครงร่าง (Proposal)', description: 'ส่งและตรวจโครงร่างโครงงาน', workType: 'ข้อเสนอโครงงาน', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 2, active: 'TRUE' },
+  { processId: 'final_report', stepOrder: 3, title: 'รายงานฉบับสมบูรณ์ (Final Report)', description: 'ส่งรายงานฉบับสมบูรณ์ของโครงงาน', workType: 'รายงานฉบับสมบูรณ์', requiredFileType: 'pdf', defaultStatus: 'not_started', sortOrder: 3, active: 'TRUE' }
 ];
+
+var REQUIRED_STAGE_IDS = ['progress_1', 'proposal', 'final_report'];
 
 var DATA_SCHEMA_VERSION = 'advisor-data-v3';
 
@@ -113,7 +117,6 @@ function route_(request) {
   var payload = request.payload || {};
 
   if (action === 'login') return login_(payload);
-  if (action === 'googleLogin') return googleLogin_(payload);
 
   var user = requireUser_(request.token);
   if (action === 'changePassword') return changePassword_(user, payload);
@@ -121,11 +124,15 @@ function route_(request) {
   if (action === 'dashboard') return dashboard_(user);
   if (action === 'submitWork') return submitWork_(user, payload);
   if (action === 'reviewSubmission') return reviewSubmission_(user, payload);
-  if (action === 'createRequest') return createRequest_(user, payload);
-  if (action === 'signRequest') return signRequest_(user, payload);
   if (action === 'sendReminder') return sendReminder_(user, payload);
   if (action === 'createUser') return createUser_(user, payload);
   if (action === 'createProject') return createProject_(user, payload);
+  if (action === 'updateDeadline') return updateDeadline_(user, payload);
+  if (action === 'installDeadlineAutomation') return installDeadlineAutomation_(user);
+  if (action === 'scanDeadlinesNow') {
+    requireAdmin_(user);
+    return runDeadlineNotifications();
+  }
   if (action === 'generateStudentAccounts') return generateStudentAccounts_(user);
   if (action === 'syncSourceData') return syncSourceData_(user);
   if (action === 'repairStudentPasswords') return repairStudentPasswords_(user);
@@ -273,21 +280,18 @@ function dashboard_(user) {
   submissions.sort(function (a, b) {
     return new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0);
   });
+  annotateSubmissionVersions_(submissions);
 
-  var canReview = ['advisor', 'admin'].indexOf(user.role) !== -1;
+  var canReview = user.role === 'advisor' || user.role === 'co_advisor';
   var reviewQueue = canReview ? submissions.filter(function (submission) {
-    return submission.canReview && ['ส่งแล้ว', 'รอตรวจ'].indexOf(String(submission.status || '')) !== -1;
+    return submission.canReview && submission.isLatest && ['ส่งแล้ว', 'รอตรวจ'].indexOf(String(submission.status || '')) !== -1;
   }) : [];
-  var requests = filterRequestsForUser_(readRows_(SHEETS.requests), user, projects, users);
-  var requestStats = requestStats_(requests);
 
   return {
     user: safeUser_(user),
     projects: projects,
     submissions: submissions,
     reviewQueue: reviewQueue,
-    requests: requests,
-    requestStats: requestStats,
     options: DATA_OPTIONS,
     stats: {
       projects: projects.length,
@@ -311,10 +315,17 @@ function submitWork_(user, payload) {
     throw new Error('บัญชีนี้ไม่ได้อยู่ในโครงงานที่เลือก');
   }
 
-  var submitted = readRows_(SHEETS.submissions).some(function (submission) {
-    return String(submission.projectId) === String(project.projectId);
-  });
-  if (submitted) throw new Error('โครงงานนี้ส่งงานแล้ว ไม่สามารถส่งซ้ำได้');
+  var stageId = processIdFromWorkType_(payload.workType);
+  if (!stageId || REQUIRED_STAGE_IDS.indexOf(stageId) === -1) {
+    throw new Error('กรุณาเลือกระยะการส่งงานที่ถูกต้อง');
+  }
+  var stageState = submissionStageState_(project, readRows_(SHEETS.submissions));
+  if (!stageState.current || stageState.current.processId !== stageId) {
+    throw new Error('ระยะนี้ยังไม่เปิดให้ส่ง กรุณาส่งและรออนุมัติระยะปัจจุบันก่อน');
+  }
+  if (stageState.latest && ['ส่งแล้ว', 'รอตรวจ'].indexOf(String(stageState.latest.status || '')) !== -1) {
+    throw new Error('งานระยะนี้อยู่ระหว่างรอตรวจ จึงยังส่งซ้ำไม่ได้');
+  }
 
   if (!payload.fileData) throw new Error('กรุณาอัปโหลดไฟล์ PDF');
   validatePdfPayload_(payload);
@@ -325,6 +336,8 @@ function submitWork_(user, payload) {
   var submission = {
     submissionId: 'SUB-' + Utilities.getUuid(),
     projectId: project.projectId,
+    stageId: stageId,
+    version: stageState.version + 1,
     studentId: studentKey,
     studentNames: user.name,
     title: payload.title,
@@ -346,11 +359,11 @@ function submitWork_(user, payload) {
   updateRowById_(SHEETS.projects, 'projectId', project.projectId, { status: 'ส่งงานแล้ว', updatedAt: now });
   notifyReviewers_(project, submission);
   audit_(user.userId, 'submitWork', submission.submissionId);
-  return { submissionId: submission.submissionId };
+  return { submissionId: submission.submissionId, stageId: stageId, version: submission.version };
 }
 
 function reviewSubmission_(user, payload) {
-  if (['advisor', 'admin'].indexOf(user.role) === -1) {
+  if (['advisor', 'co_advisor'].indexOf(user.role) === -1) {
     throw new Error('บัญชีนี้ไม่มีสิทธิ์ตรวจงาน');
   }
 
@@ -364,6 +377,15 @@ function reviewSubmission_(user, payload) {
   if (!canReviewSubmission_(user, project)) {
     throw new Error('บัญชีนี้ไม่มีสิทธิ์ตรวจโครงงานนี้');
   }
+  var latest = submissions.filter(function (item) {
+    return String(item.projectId) === String(project.projectId) && submissionStageId_(item) === submissionStageId_(submission);
+  }).sort(function (a, b) {
+    return new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0);
+  })[0];
+  if (!latest || String(latest.submissionId) !== String(submission.submissionId) || ['ส่งแล้ว', 'รอตรวจ'].indexOf(String(submission.status)) === -1) {
+    throw new Error('ตรวจได้เฉพาะไฟล์ฉบับล่าสุดที่รอตรวจ');
+  }
+  if (['อนุมัติ', 'ขอแก้ไข'].indexOf(String(payload.status || '')) === -1) throw new Error('ผลการตรวจไม่ถูกต้อง');
 
   var status = payload.status === 'อนุมัติ' ? 'อนุมัติ' : 'ขอแก้ไข';
   var now = new Date().toISOString();
@@ -376,7 +398,7 @@ function reviewSubmission_(user, payload) {
   });
   markProjectProgressFromReview_(project, submission, status, now, user, payload.note || '');
   updateRowById_(SHEETS.projects, 'projectId', project.projectId, {
-    status: status === 'อนุมัติ' ? 'ผ่านการตรวจล่าสุด' : 'รอแก้ไข',
+    status: status === 'อนุมัติ' && isFinalStage_(submission) ? 'เสร็จสิ้น' : (status === 'อนุมัติ' ? 'กำลังดำเนินการ' : 'ขอแก้ไข'),
     updatedAt: now
   });
 
@@ -625,6 +647,54 @@ function createProject_(user, payload) {
   return { projectId: payload.projectId };
 }
 
+function updateDeadline_(user, payload) {
+  requireAdmin_(user);
+  var projectId = String(payload.projectId || '').trim();
+  var processId = String(payload.processId || '').trim();
+  var dueDate = String(payload.dueDate || '').trim();
+  if (!projectId || REQUIRED_STAGE_IDS.indexOf(processId) === -1 || !dueDate) {
+    throw new Error('กรุณาเลือกโครงงาน ระยะงาน และวันเวลาที่กำหนดส่ง');
+  }
+  var due = new Date(dueDate);
+  if (isNaN(due.getTime())) throw new Error('วันเวลาที่กำหนดส่งไม่ถูกต้อง');
+  var projects = readRows_(SHEETS.projects);
+  var project = projects.filter(function (item) { return String(item.projectId) === projectId; })[0];
+  if (!project) throw new Error('ไม่พบโครงงาน');
+
+  var progressId = projectId + '-' + processId;
+  var existing = readRows_(SHEETS.projectProgress).filter(function (item) {
+    return String(item.projectProgressId) === progressId;
+  })[0] || {};
+  var calendarEventId = upsertDeadlineCalendarEvent_(project, processId, due, existing.calendarEventId || '');
+  var now = new Date().toISOString();
+  upsertRowById_(SHEETS.projectProgress, 'projectProgressId', progressId, {
+    projectProgressId: progressId,
+    projectId: projectId,
+    processId: processId,
+    status: existing.status || 'not_started',
+    percent: existing.percent || 0,
+    dueDate: due.toISOString(),
+    calendarEventId: calendarEventId,
+    updatedAt: now
+  });
+  if (processId === 'final_report') {
+    updateRowById_(SHEETS.projects, 'projectId', projectId, { dueDate: due.toISOString(), updatedAt: now });
+  }
+  audit_(user.userId, 'updateDeadline', projectId + ' ' + processId + ' ' + due.toISOString());
+  return { projectId: projectId, processId: processId, dueDate: due.toISOString(), calendarEventId: calendarEventId };
+}
+
+function installDeadlineAutomation_(user) {
+  requireAdmin_(user);
+  var handler = 'runDeadlineNotifications';
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === handler) ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger(handler).timeBased().everyDays(1).atHour(8).create();
+  audit_(user.userId, 'installDeadlineAutomation', 'daily 08:00 Asia/Bangkok');
+  return { installed: true, schedule: 'ทุกวันประมาณ 08:00 น.' };
+}
+
 function generateStudentAccounts_(user) {
   requireAdmin_(user);
   var projects = readRows_(SHEETS.projects);
@@ -738,9 +808,10 @@ function syncSourceDataFromSheet1_() {
 
     var studentName = [firstName, lastName].filter(Boolean).join(' ') || studentId;
     if (!existingUsers[String(studentId).toLowerCase()]) {
-      appendRow_(SHEETS.users, {
+      var studentPassword = generateStudentPassword_();
+      var studentAccount = {
         userId: studentId,
-        password: generateStudentPassword_(),
+        password: studentPassword,
         role: 'student',
         name: studentName,
         email: studentEmail,
@@ -752,7 +823,9 @@ function syncSourceDataFromSheet1_() {
         updatedAt: now,
         mustChangePassword: 'TRUE',
         passwordUpdatedAt: ''
-      });
+      };
+      appendRow_(SHEETS.users, studentAccount);
+      sendCredentialEmail_(studentAccount);
       existingUsers[String(studentId).toLowerCase()] = true;
       if (studentEmail) existingUsers[String(studentEmail).toLowerCase()] = true;
       createdStudents += 1;
@@ -800,9 +873,10 @@ function syncSourceDataFromSheet1_() {
   Object.keys(staff).forEach(function (key) {
     var item = staff[key];
     if (existingUsers[String(item.userId).toLowerCase()]) return;
-    appendRow_(SHEETS.users, {
+    var staffPassword = generatePassword_();
+    var staffAccount = {
       userId: item.userId,
-      password: generatePassword_(),
+      password: staffPassword,
       role: item.role,
       name: item.name,
       email: item.email,
@@ -814,7 +888,9 @@ function syncSourceDataFromSheet1_() {
       updatedAt: now,
       mustChangePassword: item.email ? 'FALSE' : 'TRUE',
       passwordUpdatedAt: ''
-    });
+    };
+    appendRow_(SHEETS.users, staffAccount);
+    sendCredentialEmail_(staffAccount);
     upsertExpertFromUser_({
       userId: item.userId,
       role: item.role,
@@ -1061,6 +1137,107 @@ function sendStudentReminder_(project, submission) {
     count += 1;
   });
   return count;
+}
+
+function runDeadlineNotifications() {
+  ensureSheets_();
+  var now = new Date();
+  var users = readRows_(SHEETS.users);
+  var projects = readRows_(SHEETS.projects);
+  var projectMap = {};
+  projects.forEach(function (project) { projectMap[String(project.projectId)] = project; });
+  var sentIds = {};
+  readRows_(SHEETS.deadlineNotifications).forEach(function (item) {
+    if (item.notificationId) sentIds[String(item.notificationId)] = true;
+  });
+  var sent = 0;
+
+  readRows_(SHEETS.projectProgress).forEach(function (progress) {
+    if (!progress.dueDate || ['approved', 'completed'].indexOf(String(progress.status || '')) !== -1) return;
+    var due = new Date(progress.dueDate);
+    if (isNaN(due.getTime())) return;
+    var todayKey = Utilities.formatDate(now, 'Asia/Bangkok', 'yyyy-MM-dd');
+    var dueKey = Utilities.formatDate(due, 'Asia/Bangkok', 'yyyy-MM-dd');
+    var daysBefore = Math.round((Date.parse(dueKey + 'T00:00:00Z') - Date.parse(todayKey + 'T00:00:00Z')) / 86400000);
+    if ([7, 3].indexOf(daysBefore) === -1) return;
+    var notificationId = [progress.projectId, progress.processId, daysBefore, due.toISOString()].join('|');
+    if (sentIds[notificationId]) return;
+    var project = projectMap[String(progress.projectId)];
+    if (!project) return;
+    var recipients = deadlineRecipients_(project, users);
+    if (!recipients.length) return;
+    var stage = progressStepById_(progress.processId);
+    recipients.forEach(function (recipient) {
+      MailApp.sendEmail(
+        recipient.email,
+        '[' + SETTINGS.appName + '] เหลือ ' + daysBefore + ' วันก่อนกำหนดส่ง',
+        [
+          'เรียน ' + (recipient.name || 'ผู้ใช้งาน'),
+          '',
+          'โครงงาน: ' + (project.title || project.projectId),
+          'ระยะงาน: ' + (stage.title || progress.processId),
+          'กำหนดส่ง: ' + formatThaiDateTime_(due),
+          '',
+          'ระบบส่งข้อความนี้โดยอัตโนมัติเพื่อช่วยติดตามกำหนดส่ง'
+        ].join('\n')
+      );
+    });
+    appendRow_(SHEETS.deadlineNotifications, {
+      notificationId: notificationId,
+      projectId: progress.projectId,
+      processId: progress.processId,
+      daysBefore: daysBefore,
+      dueDate: due.toISOString(),
+      recipients: recipients.map(function (item) { return item.email; }).join(', '),
+      sentAt: new Date().toISOString()
+    });
+    sentIds[notificationId] = true;
+    sent += recipients.length;
+  });
+
+  audit_('system', 'runDeadlineNotifications', String(sent));
+  return { sent: sent };
+}
+
+function deadlineRecipients_(project, users) {
+  var studentIds = split_(project.studentIds);
+  var advisorKeys = [project.advisorId].filter(Boolean).map(function (value) { return String(value).toLowerCase(); });
+  var seen = {};
+  return users.filter(function (user) {
+    if (!user.email || !isActive_(user)) return false;
+    var studentKey = String(user.studentId || user.userId || '');
+    var userKeys = [user.userId, user.email].filter(Boolean).map(function (value) { return String(value).toLowerCase(); });
+    var included = studentIds.indexOf(studentKey) !== -1 || userKeys.some(function (key) { return advisorKeys.indexOf(key) !== -1; });
+    var emailKey = String(user.email).toLowerCase();
+    if (!included || seen[emailKey]) return false;
+    seen[emailKey] = true;
+    return true;
+  });
+}
+
+function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) {
+  var calendar = CalendarApp.getDefaultCalendar();
+  var event = null;
+  if (existingEventId) {
+    try { event = CalendarApp.getEventById(existingEventId); } catch (error) { event = null; }
+  }
+  var stage = progressStepById_(processId);
+  var title = '[' + SETTINGS.appName + '] ' + (stage.title || processId) + ' — ' + (project.projectId || '');
+  var start = new Date(due.getTime() - 30 * 60000);
+  var end = new Date(due.getTime());
+  if (event) {
+    event.setTitle(title);
+    event.setTime(start, end);
+    event.setDescription(project.title || project.projectId || '');
+    return event.getId();
+  }
+  var recipients = deadlineRecipients_(project, readRows_(SHEETS.users));
+  event = calendar.createEvent(title, start, end, {
+    description: project.title || project.projectId || '',
+    guests: recipients.map(function (item) { return item.email; }).join(','),
+    sendInvites: true
+  });
+  return event.getId();
 }
 
 function filterRequestsForUser_(requests, user, projects, users) {
@@ -1436,20 +1613,27 @@ function canViewSubmissionFile_(user, project) {
     var studentKey = String(user.studentId || user.userId || '');
     return split_(project.studentIds).indexOf(studentKey) !== -1;
   }
+  if (user.role === 'co_advisor') {
+    return accountMatches_(user, project.coAdvisorId) || accountMatches_(user, project.advisorId);
+  }
+  if (user.role === 'school_advisor') {
+    return accountMatches_(user, project.schoolAdvisorId) || Boolean(user.school && project.school === user.school);
+  }
   return canReviewSubmission_(user, project);
+}
+
+function accountMatches_(user, account) {
+  var target = String(account || '').trim().toLowerCase();
+  if (!target) return false;
+  return [user.userId, user.email].filter(Boolean).some(function (value) {
+    return String(value).trim().toLowerCase() === target;
+  });
 }
 
 function canReviewSubmission_(user, project) {
   if (!user) return false;
-  if (user.role === 'admin') return true;
-  if (user.role !== 'advisor') return false;
-  var userKeys = [user.userId, user.email].filter(Boolean).map(function (value) {
-    return String(value).trim().toLowerCase();
-  });
-  var advisorKeys = [project.advisorId].filter(Boolean).map(function (value) {
-    return String(value).trim().toLowerCase();
-  });
-  return advisorKeys.some(function (key) { return userKeys.indexOf(key) !== -1; });
+  if (['advisor', 'co_advisor'].indexOf(user.role) === -1) return false;
+  return accountMatches_(user, project.advisorId);
 }
 
 function enrichProject_(project, context) {
@@ -1615,11 +1799,74 @@ function projectProgress_(project, progressSteps, projectProgressRows) {
 
 function activeProgressSteps_(progressSteps) {
   var source = progressSteps && progressSteps.length ? progressSteps : DEFAULT_PROGRESS_STEPS;
-  return source.filter(function (step) {
-    return String(step.active || 'TRUE').toUpperCase() !== 'FALSE';
+  var byId = {};
+  source.forEach(function (step) { byId[String(step.processId || '')] = step; });
+  DEFAULT_PROGRESS_STEPS.forEach(function (step) {
+    var current = byId[step.processId] || {};
+    byId[step.processId] = Object.assign({}, current, step);
+  });
+  return REQUIRED_STAGE_IDS.map(function (processId) { return byId[processId]; }).filter(function (step) {
+    return step && String(step.active || 'TRUE').toUpperCase() !== 'FALSE';
   }).sort(function (a, b) {
     return Number(a.sortOrder || a.stepOrder || 0) - Number(b.sortOrder || b.stepOrder || 0);
   });
+}
+
+function progressStepById_(processId) {
+  return activeProgressSteps_(readRows_(SHEETS.progressSteps)).filter(function (step) {
+    return String(step.processId) === String(processId);
+  })[0] || {};
+}
+
+function submissionStageState_(project, submissions) {
+  var progressRows = readRows_(SHEETS.projectProgress);
+  var steps = activeProgressSteps_(readRows_(SHEETS.progressSteps));
+  var current = null;
+  for (var index = 0; index < steps.length; index += 1) {
+    var step = steps[index];
+    var progress = progressRows.filter(function (row) {
+      return String(row.projectId) === String(project.projectId) && String(row.processId) === String(step.processId);
+    })[0] || {};
+    if (['approved', 'completed'].indexOf(String(progress.status || 'not_started')) === -1) {
+      current = step;
+      break;
+    }
+  }
+  if (!current) return { current: null, latest: null, version: 0 };
+  var stageSubmissions = submissions.filter(function (submission) {
+    return String(submission.projectId) === String(project.projectId) && submissionStageId_(submission) === current.processId;
+  }).sort(function (a, b) {
+    return new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0);
+  });
+  return { current: current, latest: stageSubmissions[0] || null, version: stageSubmissions.length };
+}
+
+function submissionStageId_(submission) {
+  return String(submission.stageId || processIdFromWorkType_(submission.workType || submission.title) || '');
+}
+
+function annotateSubmissionVersions_(submissions) {
+  var counts = {};
+  submissions.slice().reverse().forEach(function (submission) {
+    var stageId = submissionStageId_(submission);
+    var key = String(submission.projectId || '') + '|' + stageId;
+    counts[key] = (counts[key] || 0) + 1;
+    submission.stageId = stageId;
+    submission.version = Number(submission.version || counts[key]);
+    submission.isLatest = false;
+  });
+  var latest = {};
+  submissions.forEach(function (submission) {
+    var key = String(submission.projectId || '') + '|' + String(submission.stageId || '');
+    if (!latest[key]) {
+      submission.isLatest = true;
+      latest[key] = true;
+    }
+  });
+}
+
+function isFinalStage_(submission) {
+  return submissionStageId_(submission) === REQUIRED_STAGE_IDS[REQUIRED_STAGE_IDS.length - 1];
 }
 
 function progressStatusText_(status) {
@@ -1666,14 +1913,12 @@ function markProjectProgressFromSubmission_(project, submission, status, now, ac
   ensureProjectProgressRows_();
   var progressId = project.projectId + '-' + processId;
   var progressStatus = status === 'submitted' ? 'reviewing' : status;
-  var dueDate = processId === 'final_report' ? (project.dueDate || '') : '';
   upsertRowById_(SHEETS.projectProgress, 'projectProgressId', progressId, {
     projectProgressId: progressId,
     projectId: project.projectId,
     processId: processId,
     status: progressStatus,
     percent: progressPercentFromStatus_(progressStatus),
-    dueDate: dueDate,
     startedAt: now,
     submittedAt: now,
     reviewedAt: '',
@@ -1692,14 +1937,12 @@ function markProjectProgressFromReview_(project, submission, reviewStatus, now, 
   var progressId = project.projectId + '-' + processId;
   var progressStatus = reviewStatus === 'อนุมัติ' ? 'approved' : (reviewStatus === 'ขอแก้ไข' ? 'revision' : 'reviewing');
   var completedAt = progressStatus === 'approved' ? now : '';
-  var dueDate = processId === 'final_report' ? (project.dueDate || '') : '';
   upsertRowById_(SHEETS.projectProgress, 'projectProgressId', progressId, {
     projectProgressId: progressId,
     projectId: project.projectId,
     processId: processId,
     status: progressStatus,
     percent: progressPercentFromStatus_(progressStatus),
-    dueDate: dueDate,
     reviewedAt: now,
     completedAt: completedAt,
     reviewerId: reviewer.userId || reviewer.email || '',
@@ -1711,11 +1954,9 @@ function markProjectProgressFromReview_(project, submission, reviewStatus, now, 
 
 function processIdFromWorkType_(value) {
   var text = String(value || '').toLowerCase();
-  if (/ข้อเสนอ|โครงร่าง|proposal/.test(text)) return 'proposal';
   if (/ความก้าว|progress/.test(text)) return 'progress_1';
-  if (/บทที่\\s*1|1-3|chapter/.test(text)) return 'chapter_1_3';
+  if (/ข้อเสนอ|โครงร่าง|proposal/.test(text)) return 'proposal';
   if (/สมบูรณ์|final|เล่ม/.test(text)) return 'final_report';
-  if (/สไลด์|นำเสนอ|presentation|slide/.test(text)) return 'presentation';
   return '';
 }
 
@@ -1747,11 +1988,10 @@ function filterProjectsForUser_(projects, user) {
       return split_(project.studentIds).indexOf(studentKey) !== -1;
     });
   }
-  if (user.role === 'advisor') {
-    return projects.filter(function (project) { return project.advisorId === user.userId || project.advisorId === user.email; });
-  }
-  if (user.role === 'co_advisor') {
-    return projects.filter(function (project) { return project.coAdvisorId === user.userId || project.coAdvisorId === user.email; });
+  if (user.role === 'advisor' || user.role === 'co_advisor') {
+    return projects.filter(function (project) {
+      return accountMatches_(user, project.advisorId) || accountMatches_(user, project.coAdvisorId);
+    });
   }
   if (user.role === 'school_advisor') {
     return projects.filter(function (project) {

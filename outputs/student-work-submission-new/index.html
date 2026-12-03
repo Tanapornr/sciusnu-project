@@ -56,7 +56,6 @@
       <nav class="nav-list">
         <button class="nav-item active" data-view="overview">ภาพรวม</button>
         <button class="nav-item" data-view="submit">ส่งงาน</button>
-        <button class="nav-item" data-view="requests">คำร้องทั่วไป</button>
         <button class="nav-item" data-view="review">ตรวจงาน</button>
         <button class="nav-item" data-view="admin">จัดการระบบ</button>
       </nav>
@@ -126,11 +125,9 @@
             <label>
               ประเภทงาน
               <select id="workType" required>
-                <option value="ข้อเสนอโครงงาน">ข้อเสนอโครงงาน</option>
                 <option value="รายงานความก้าวหน้า">รายงานความก้าวหน้า</option>
-                <option value="ฉบับแก้ไข">ฉบับแก้ไข</option>
-                <option value="รูปเล่มสมบูรณ์">รูปเล่มสมบูรณ์</option>
-                <option value="สไลด์นำเสนอ">สไลด์นำเสนอ</option>
+                <option value="ข้อเสนอโครงงาน">ข้อเสนอโครงงาน</option>
+                <option value="รายงานฉบับสมบูรณ์">รายงานฉบับสมบูรณ์</option>
               </select>
             </label>
             <label class="full-field">
@@ -158,26 +155,6 @@
             <button id="reminderButton" class="secondary-button">ส่งอีเมลเตือนงานค้าง</button>
           </div>
           <div id="reviewQueue" class="review-grid"></div>
-        </article>
-      </section>
-
-      <!-- โค้ดส่วนนี้: หน้าคำร้องทั่วไป ใช้ติดตามสถานะคำร้องและลำดับลายเซ็น -->
-      <section id="requestsPanel" class="view-panel hidden">
-        <article class="glass-card panel-card wide-card request-workspace">
-          <div class="section-head">
-            <div>
-              <span class="eyebrow">Requests</span>
-              <h2>คำร้องทั่วไป</h2>
-              <p>ยื่นคำร้องและติดตามลำดับการเซ็นอิเล็กทรอนิกส์ของนักเรียน เพื่อน อาจารย์ และผู้ดูแลระบบ</p>
-            </div>
-            <button id="openRequestModalButton" class="primary-button" type="button">+ ยื่นคำร้องใหม่</button>
-          </div>
-          <div class="request-alert">
-            <strong>ลำดับการเซ็นคำร้อง</strong>
-            <span>ผู้ยื่นคำร้อง → เพื่อนร่วมโครงงาน → อาจารย์ที่ปรึกษาหลัก → อาจารย์ที่ปรึกษาร่วม → อาจารย์ที่ปรึกษาโรงเรียน → ผู้ดูแลระบบ</span>
-          </div>
-          <div id="requestStatsGrid" class="request-stats-grid"></div>
-          <div id="requestList" class="request-list"></div>
         </article>
       </section>
 
@@ -235,29 +212,33 @@
               <button class="primary-button" type="submit">บันทึกโครงงาน</button>
             </form>
           </article>
+          <article class="glass-card panel-card">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Deadlines</span>
+                <h2>กำหนดส่งรายระยะ</h2>
+                <p>ตั้งวันและเวลา พร้อมสร้างกิจกรรมใน Google Calendar</p>
+              </div>
+            </div>
+            <form id="deadlineForm" class="stack">
+              <label>โครงงาน <select id="deadlineProject" required></select></label>
+              <label>ระยะงาน
+                <select id="deadlineStage" required>
+                  <option value="progress_1">Stage 1 — รายงานความก้าวหน้า</option>
+                  <option value="proposal">Stage 2 — โครงร่าง</option>
+                  <option value="final_report">Stage 3 — รายงานฉบับสมบูรณ์</option>
+                </select>
+              </label>
+              <label>วันและเวลา <input id="deadlineAt" type="datetime-local" required></label>
+              <button class="primary-button" type="submit">บันทึกกำหนดส่ง</button>
+              <button id="installAutomationButton" class="secondary-button" type="button">เปิดแจ้งเตือนอัตโนมัติ 7/3 วัน</button>
+              <button id="scanDeadlinesButton" class="secondary-button" type="button">สแกนกำหนดส่งตอนนี้ (ทดสอบ)</button>
+            </form>
+          </article>
         </div>
       </section>
     </main>
   </section>
-
-  <!-- โค้ดส่วนนี้: กล่องยื่นคำร้องออนไลน์แบบ 4 ขั้นตอน -->
-  <div id="requestModal" class="request-modal hidden" role="dialog" aria-modal="true" aria-labelledby="requestModalTitle">
-    <section class="request-dialog glass-card">
-      <header class="request-dialog-head">
-        <div>
-          <h2 id="requestModalTitle">ยื่นคำร้องออนไลน์</h2>
-          <p id="requestStepText">ขั้นตอนที่ 1/4</p>
-        </div>
-        <button id="closeRequestModalButton" class="icon-button" type="button" aria-label="ปิด">×</button>
-      </header>
-      <div id="requestSteps" class="request-steps"></div>
-      <div id="requestModalBody" class="request-modal-body"></div>
-      <footer class="request-dialog-footer">
-        <button id="requestBackButton" class="ghost-button" type="button">ย้อนกลับ</button>
-        <button id="requestNextButton" class="primary-button" type="button">ถัดไป</button>
-      </footer>
-    </section>
-  </div>
 
   <!-- โค้ดส่วนนี้: กล่องบังคับเปลี่ยนรหัสผ่านครั้งแรกของนักเรียน -->
   <div id="passwordModal" class="password-modal hidden" role="dialog" aria-modal="true" aria-labelledby="passwordModalTitle">

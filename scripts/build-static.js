@@ -9,7 +9,6 @@ const files = [
   'student.html',
   'advisor.html',
   'admin.html',
-  'requests.html',
   'style.css',
   'app.js',
   'config.js'

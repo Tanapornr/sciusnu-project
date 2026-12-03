@@ -52,6 +52,7 @@ const state = {
   dashboard: null,
   view: 'overview',
   defaultViewApplied: false,
+  projectCohort: 'all',
   requestWizard: {
     step: 1,
     type: '',
@@ -103,6 +104,12 @@ const elements = {
   reminderButton: document.getElementById('reminderButton'),
   userForm: document.getElementById('userForm'),
   projectForm: document.getElementById('projectForm'),
+  deadlineForm: document.getElementById('deadlineForm'),
+  deadlineProject: document.getElementById('deadlineProject'),
+  deadlineStage: document.getElementById('deadlineStage'),
+  deadlineAt: document.getElementById('deadlineAt'),
+  installAutomationButton: document.getElementById('installAutomationButton'),
+  scanDeadlinesButton: document.getElementById('scanDeadlinesButton'),
   generateAccountsButton: document.getElementById('generateAccountsButton'),
   generatedCredential: document.getElementById('generatedCredential'),
   toast: document.getElementById('toast')
@@ -116,7 +123,6 @@ function boot() {
 
   state.auth = getAuth();
   bindEvents();
-  setupGoogleAuth();
 
   if (hasStoredAuth(state.auth)) {
     renderLoadingShell();
@@ -180,7 +186,7 @@ function enhanceLoginView() {
   if (accountLabel) {
     accountLabel.classList.add('login-field', 'user-field');
     accountLabel.childNodes[0].textContent = '';
-    elements.account.placeholder = 'ชื่อผู้ใช้ (Username)';
+    elements.account.placeholder = 'รหัสนิสิต หรือบัญชีอาจารย์';
   }
   if (passwordLabel) {
     passwordLabel.classList.add('login-field', 'password-field');
@@ -198,25 +204,6 @@ function enhanceLoginView() {
         <a href="mailto:sat@nu.ac.th">ลืมรหัสผ่าน?</a>
       </div>
     `);
-    elements.loginButton.insertAdjacentHTML('afterend', `
-      <div class="login-divider"><span>หรือ</span></div>
-      <div class="google-login-area">
-        <div id="googleSignInButton" class="google-signin-button"></div>
-        <button id="googleLoginFallback" class="school-login-button google-fallback" type="button">เข้าสู่ระบบด้วย Gmail</button>
-        <small id="googleLoginHint">สำหรับอาจารย์และผู้ดูแลระบบที่มีอีเมลในระบบ</small>
-      </div>
-    `);
-    loginCard.querySelector('#googleLoginFallback')?.addEventListener('click', () => {
-      if (isDemoMode()) {
-        handleDemoGoogleLogin();
-        return;
-      }
-      if (!CONFIG.GOOGLE_CLIENT_ID) {
-        toast('ยังไม่ได้ตั้งค่า GOOGLE_CLIENT_ID สำหรับ Gmail Auth', true);
-        return;
-      }
-      toast('กำลังโหลด Google Login กรุณารอสักครู่');
-    });
   }
 
   if (!document.getElementById('loginFooter')) {
@@ -240,24 +227,12 @@ function bindEvents() {
   elements.logoutButton.addEventListener('click', logout);
   elements.submitForm.addEventListener('submit', handleSubmitWork);
   elements.submitProject.addEventListener('change', updateSelectedProjectTitle);
-  elements.openRequestModalButton.addEventListener('click', openRequestModal);
-  elements.closeRequestModalButton.addEventListener('click', closeRequestModal);
-  elements.requestBackButton.addEventListener('click', previousRequestStep);
-  elements.requestNextButton.addEventListener('click', nextRequestStep);
-  elements.requestModal.addEventListener('click', event => {
-    if (event.target === elements.requestModal) closeRequestModal();
-  });
-  elements.requestModalBody.addEventListener('click', event => {
-    const typeButton = event.target.closest('[data-request-type]');
-    if (!typeButton) return;
-    selectRequestType(typeButton.dataset.requestType);
-  });
-  elements.requestModalBody.addEventListener('change', event => {
-    if (event.target.id === 'requestProjectId') updateRequestCurrentBranch();
-  });
   elements.reminderButton.addEventListener('click', handleReminder);
   elements.userForm.addEventListener('submit', handleCreateUser);
   elements.projectForm.addEventListener('submit', handleCreateProject);
+  elements.deadlineForm?.addEventListener('submit', handleUpdateDeadline);
+  elements.installAutomationButton?.addEventListener('click', handleInstallDeadlineAutomation);
+  elements.scanDeadlinesButton?.addEventListener('click', handleScanDeadlines);
   elements.generateAccountsButton.addEventListener('click', handleGenerateStudentAccounts);
 
   document.querySelectorAll('.nav-item').forEach(button => {
@@ -276,12 +251,6 @@ function bindEvents() {
       const submissionId = actionButton.dataset.submissionId;
       const status = actionButton.dataset.reviewAction;
       reviewSubmission(submissionId, status);
-      return;
-    }
-
-    const signButton = event.target.closest('[data-sign-request]');
-    if (signButton) {
-      signRequest(signButton.dataset.signRequest);
       return;
     }
 
@@ -414,8 +383,7 @@ async function handleLogin(event) {
       password: elements.password.value
     });
     const loaded = await enterAuthenticatedSession(result, 'password');
-    if (loaded && state.auth.user?.mustChangePassword) toast('กรุณาเปลี่ยนรหัสผ่านก่อนเริ่มใช้งานครั้งแรก');
-    if (loaded && !state.auth.user?.mustChangePassword) toast(`ยินดีต้อนรับ ${result.user.name}`);
+    if (loaded) toast(`ยินดีต้อนรับ ${result.user.name}`);
   } catch (error) {
     toast(error.message, true);
   } finally {
@@ -442,7 +410,6 @@ async function loadDashboard(options = {}) {
       saveAuth(state.auth);
     }
     render();
-    maybeForcePasswordChange();
     return true;
   } catch (error) {
     if (options.restore || isAuthError(error)) {
@@ -484,9 +451,6 @@ async function handleSubmitWork(event) {
   setBusy(elements.submitButton, true, 'กำลังส่งงาน...');
 
   try {
-    if (projectHasSubmission(elements.submitProject.value)) {
-      throw new Error('โครงงานนี้ส่งงานแล้ว ไม่สามารถส่งซ้ำได้');
-    }
     const selectedFile = elements.submissionFile.files[0];
     if (!selectedFile) throw new Error('กรุณาอัปโหลดไฟล์ PDF');
     if (!isPdfFile(selectedFile)) throw new Error('อัปโหลดได้เฉพาะไฟล์ PDF เท่านั้น');
@@ -587,6 +551,39 @@ async function handleCreateProject(event) {
   }
 }
 
+async function handleUpdateDeadline(event) {
+  event.preventDefault();
+  try {
+    await api('updateDeadline', {
+      projectId: elements.deadlineProject.value,
+      processId: elements.deadlineStage.value,
+      dueDate: elements.deadlineAt.value
+    });
+    toast('บันทึกกำหนดส่งและสร้างกิจกรรมใน Google Calendar แล้ว');
+    await loadDashboard();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function handleInstallDeadlineAutomation() {
+  try {
+    const result = await api('installDeadlineAutomation', {});
+    toast(`เปิดระบบแจ้งเตือนอัตโนมัติแล้ว (${result.schedule || 'ทุกวัน'})`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function handleScanDeadlines() {
+  try {
+    const result = await api('scanDeadlinesNow', {});
+    toast(`สแกนเสร็จ ส่งอีเมล ${result.sent || 0} ฉบับ`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
 function renderCredentials(credentials) {
   if (!credentials.length) {
     elements.generatedCredential.classList.add('hidden');
@@ -614,7 +611,6 @@ function render() {
   const projects = data.projects || [];
   const submissions = data.submissions || [];
   const queue = data.reviewQueue || [];
-  const requests = data.requests || [];
 
   elements.roleBadge.textContent = roleText[user.role] || user.role;
   elements.workspaceTitle.textContent = `สวัสดี ${user.name}`;
@@ -634,8 +630,8 @@ function render() {
     renderSubmissions(submissions);
   }
   renderReviewQueue(queue);
-  renderRequests(requests, data.requestStats || deriveRequestStats(requests));
   renderSubmitOptions(projects);
+  renderDeadlineOptions(projects);
   applyRoleVisibility(user.role);
   applyDefaultView();
 }
@@ -657,17 +653,14 @@ function updateStudentNavigation(isStudent) {
     document.querySelectorAll('[data-student-extra-nav]').forEach(item => item.remove());
     const overview = nav.querySelector('[data-view="overview"]');
     const submit = nav.querySelector('[data-view="submit"]');
-    const requests = nav.querySelector('[data-view="requests"]');
     if (overview) overview.textContent = 'ภาพรวม';
     if (submit) submit.textContent = 'ส่งงาน';
-    if (requests) requests.textContent = 'คำร้องทั่วไป';
     return;
   }
 
   const labels = {
     overview: '⌂ หน้าหลัก',
-    submit: '▧ รายการส่งงาน',
-    requests: '☷ คำร้องทั่วไป'
+    submit: '▧ รายการส่งงาน'
   };
   Object.entries(labels).forEach(([view, label]) => {
     const button = nav.querySelector(`[data-view="${view}"]`);
@@ -1169,11 +1162,11 @@ function studentSubmissionTable(submissions, project) {
 }
 
 function studentSubmissionRows(submissions, project) {
+  submissions = latestSubmissions(submissions);
   const schedules = studentScheduleItems(project);
   const stages = [
-    { title: 'เค้าโครงโครงงาน (Proposal)', keywords: ['ข้อเสนอโครงงาน', 'โครงร่าง', 'proposal'], icon: '▣', iconClass: 'doc' },
     { title: 'ความก้าวหน้า ครั้งที่ 1', keywords: ['รายงานความก้าวหน้า', 'progress', 'ความก้าวหน้า'], icon: '▣', iconClass: 'slide' },
-    { title: 'บทที่ 1-3', keywords: ['บทที่ 1-3', 'บทที่ 1', 'chapter'], icon: '▣', iconClass: 'word' },
+    { title: 'เค้าโครงโครงงาน (Proposal)', keywords: ['ข้อเสนอโครงงาน', 'โครงร่าง', 'proposal'], icon: '▣', iconClass: 'doc' },
     { title: 'เล่มสมบูรณ์', keywords: ['รูปเล่มสมบูรณ์', 'รายงานฉบับสมบูรณ์', 'final'], icon: '▣', iconClass: 'pdf' }
   ];
 
@@ -1190,14 +1183,17 @@ function studentSubmissionRows(submissions, project) {
       submittedAt: submission ? formatDate(submission.createdAt || submission.updatedAt) : '-',
       icon: stage.icon,
       iconClass: stage.iconClass,
-      action: studentSubmissionAction(submission)
+      action: studentSubmissionAction(submission, index === 0 || stages.slice(0, index).every((_, previousIndex) => {
+        const previous = findSubmissionByKeywords(submissions, stages[previousIndex].keywords);
+        return previous && previous.status === 'อนุมัติ';
+      }))
     };
   });
 }
 
-function studentSubmissionAction(submission) {
+function studentSubmissionAction(submission, unlocked) {
   if (!submission) {
-    return '<button class="student-table-button" type="button" data-switch-view="submit">ส่งงาน</button>';
+    return unlocked ? '<button class="student-table-button" type="button" data-switch-view="submit">ส่งงาน</button>' : '<span class="student-table-empty">รออนุมัติระยะก่อน</span>';
   }
   if (submission.canViewFile !== false && submission.fileUrl) {
     return `<a class="student-table-button muted" href="${escapeAttribute(submission.fileUrl)}" target="_blank" rel="noopener">ดูผลการตรวจสอบ</a>`;
@@ -1206,12 +1202,11 @@ function studentSubmissionAction(submission) {
 }
 
 function studentScheduleItems(project) {
-  const finalDate = parseDateValue(project.dueDate) || addDays(new Date(), 60);
+  const byId = Object.fromEntries((project.progressSteps || []).map(step => [step.processId, step]));
   return [
-    { title: 'ส่งความก้าวหน้า ครั้งที่ 1', date: addDays(finalDate, -60) },
-    { title: 'ส่งบทที่ 1-3', date: addDays(finalDate, -40) },
-    { title: 'นำเสนอความก้าวหน้า', date: addDays(finalDate, -20) },
-    { title: 'ส่งเล่มสมบูรณ์', date: finalDate }
+    { title: 'ส่งรายงานความก้าวหน้า', date: parseDateValue(byId.progress_1?.dueDate) },
+    { title: 'ส่งโครงร่างโครงงาน', date: parseDateValue(byId.proposal?.dueDate) },
+    { title: 'ส่งรายงานฉบับสมบูรณ์', date: parseDateValue(byId.final_report?.dueDate || project.dueDate) }
   ];
 }
 
@@ -1305,31 +1300,61 @@ function renderProjects(projects) {
     return;
   }
 
-  elements.projectList.innerHTML = projects.map(project => {
-    const projectCode = String(project.projectId || '').trim();
-    return `
-    <article class="project-card">
-      <div class="project-card-head">
-        <span class="project-code">${escapeHtml(project.projectId)}</span>
-        <span class="status-chip ${statusClass(project.status)}">${escapeHtml(project.status || 'กำลังดำเนินการ')}</span>
-      </div>
-      <h3>${escapeHtml(project.title || project.projectId)}</h3>
-      <p class="student-line">${escapeHtml(project.studentNames || project.studentIds || 'ยังไม่ระบุนักเรียน')}</p>
-      ${projectStudentStrip(project)}
-      ${projectProgressBlock(project)}
-      ${projectExpertsStrip(project)}
-      <div class="advisor-grid">
-        ${advisorBlock('อาจารย์ที่ปรึกษาหลัก', project.advisorName || project.advisorId)}
-        ${advisorBlock('อาจารย์ที่ปรึกษาร่วม', project.coAdvisorName || project.coAdvisorId)}
-        ${advisorBlock('อาจารย์ที่ปรึกษาโรงเรียน', project.schoolAdvisorName || project.schoolAdvisorId)}
-      </div>
-      <div class="meta-row">
-        ${projectCode ? `<span class="pill project-id-pill">รหัสโครงงาน ${escapeHtml(projectCode)}</span>` : ''}
-        ${project.dueDate ? `<span class="pill warning">กำหนด ${formatDate(project.dueDate)}</span>` : ''}
-      </div>
-    </article>
+  const cohorts = [...new Set(projects.map(projectCohort).filter(Boolean))].sort();
+  const visibleProjects = state.projectCohort === 'all'
+    ? projects
+    : projects.filter(project => projectCohort(project) === state.projectCohort);
+  const isCompleted = project => ['เสร็จสิ้น', 'completed', 'complete'].includes(String(project.status || '').toLowerCase());
+  const activeProjects = visibleProjects.filter(project => !isCompleted(project));
+  const completedProjects = visibleProjects.filter(isCompleted);
+  const table = list => `
+    <div class="project-table-wrap"><table class="project-tracking-table">
+      <thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>ที่ปรึกษาหลัก</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th></tr></thead>
+      <tbody>${list.map(project => `
+        <tr>
+          <td><strong>${escapeHtml(project.projectId || '-')}</strong></td>
+          <td><strong>${escapeHtml(project.title || project.projectId || '-')}</strong><small>${escapeHtml(project.studentNames || project.studentIds || '-')}</small></td>
+          <td>${escapeHtml(project.advisorName || project.advisorId || '-')}</td>
+          <td>${escapeHtml(project.progressCurrent?.title || (isCompleted(project) ? 'ครบทุกระยะ' : 'ยังไม่เริ่ม'))}</td>
+          <td><span class="status-chip ${statusClass(project.status)}">${escapeHtml(project.status || 'กำลังดำเนินการ')}</span></td>
+          <td>${project.progressCurrent?.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด'}</td>
+        </tr>
+      `).join('')}</tbody>
+    </table></div>
   `;
-  }).join('');
+  const filter = state.auth?.user?.role === 'admin' ? `
+    <div class="project-filter-bar">
+      <label>รุ่น/ปีการศึกษา
+        <select id="projectCohortFilter">
+          <option value="all">ทั้งหมด</option>
+          ${cohorts.map(cohort => `<option value="${escapeAttribute(cohort)}" ${state.projectCohort === cohort ? 'selected' : ''}>${escapeHtml(cohort)}</option>`).join('')}
+        </select>
+      </label>
+      <span>${visibleProjects.length} โครงงาน</span>
+    </div>
+  ` : '';
+  elements.projectList.innerHTML = `
+    ${filter}
+    <section class="project-status-group">
+      <div class="section-head"><div><span class="eyebrow">In progress</span><h3>โครงงานที่อยู่ระหว่างติดตาม</h3></div><b>${activeProjects.length}</b></div>
+      ${activeProjects.length ? table(activeProjects) : emptyState('ไม่มีโครงงานที่อยู่ระหว่างติดตาม')}
+    </section>
+    <section class="project-status-group">
+      <div class="section-head"><div><span class="eyebrow">Completed</span><h3>โครงงานที่เสร็จสมบูรณ์</h3></div><b>${completedProjects.length}</b></div>
+      ${completedProjects.length ? table(completedProjects) : emptyState('ยังไม่มีโครงงานที่เสร็จสมบูรณ์')}
+    </section>
+  `;
+  document.getElementById('projectCohortFilter')?.addEventListener('change', event => {
+    state.projectCohort = event.target.value;
+    renderProjects(projects);
+  });
+}
+
+function projectCohort(project) {
+  const id = String(project?.projectId || '').trim();
+  const number = id.match(/^(\d{1,2})-/)?.[1];
+  if (number) return `SSC${number}`;
+  return id.split('-').slice(0, 1).join('') || '';
 }
 
 function studentProjectProgress(project) {
@@ -1410,8 +1435,9 @@ function advisorBlock(label, value) {
 
 function renderSubmissions(submissions) {
   updateOverviewSubmissionTitle();
-  const stages = buildSubmissionStages(submissions);
-  const recent = submissions.slice(0, 2);
+  const latest = latestSubmissions(submissions);
+  const stages = buildSubmissionStages(latest);
+  const recent = latest.slice(0, 6);
 
   elements.submissionList.innerHTML = `
     <article class="submission-status-panel">
@@ -1437,7 +1463,7 @@ function renderSubmissions(submissions) {
               <span class="pill ${statusClass(item.status)}">${escapeHtml(displaySubmissionStatus(item.status))}</span>
               <div>
                 <strong>${escapeHtml(item.workType || item.title || item.projectId)}</strong>
-                <small>${formatDate(item.createdAt || item.updatedAt)}${item.reviewerNote ? ` · ${escapeHtml(item.reviewerNote)}` : ''}</small>
+                <small>${escapeHtml(item.projectId || '')} · ${formatDate(item.createdAt || item.updatedAt)}${item.reviewerNote ? ` · ${escapeHtml(item.reviewerNote)}` : ''}</small>
               </div>
               ${item.canViewFile !== false && item.fileUrl ? `<a href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์</a>` : ''}
             </div>
@@ -1446,6 +1472,19 @@ function renderSubmissions(submissions) {
       ` : ''}
     </article>
   `;
+}
+
+function latestSubmissions(submissions) {
+  const latest = new Map();
+  for (const item of submissions || []) {
+    const stageId = item.stageId || submissionStageId(item);
+    const key = `${item.projectId || ''}|${stageId}`;
+    const prior = latest.get(key);
+    if (!prior || new Date(item.createdAt || item.updatedAt || 0) > new Date(prior.createdAt || prior.updatedAt || 0)) {
+      latest.set(key, item);
+    }
+  }
+  return [...latest.values()].sort((a, b) => new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0));
 }
 
 function updateOverviewSubmissionTitle() {
@@ -1457,8 +1496,8 @@ function updateOverviewSubmissionTitle() {
 
 function buildSubmissionStages(submissions) {
   const stageDefinitions = [
-    { title: 'โครงร่าง (Proposal)', keywords: ['ข้อเสนอโครงงาน', 'โครงร่าง', 'proposal'] },
     { title: 'รายงานความก้าวหน้า', keywords: ['รายงานความก้าวหน้า', 'progress'] },
+    { title: 'โครงร่าง (Proposal)', keywords: ['ข้อเสนอโครงงาน', 'โครงร่าง', 'proposal'] },
     { title: 'รายงานฉบับสมบูรณ์', keywords: ['รูปเล่มสมบูรณ์', 'รายงานฉบับสมบูรณ์', 'final'] }
   ];
 
@@ -1496,6 +1535,7 @@ function displaySubmissionStatus(status) {
 }
 
 function renderReviewQueue(queue) {
+  queue = latestSubmissions(queue).filter(item => item.canReview);
   if (!queue.length) {
     elements.reviewQueue.innerHTML = emptyState('ไม่มีงานรอตรวจตอนนี้ สงบเหมือนโต๊ะทำงานก่อนเปิดเทอม');
     return;
@@ -2157,41 +2197,85 @@ function renderSubmitOptions(projects) {
   updateSelectedProjectTitle();
 }
 
+function renderDeadlineOptions(projects) {
+  if (!elements.deadlineProject) return;
+  const previous = elements.deadlineProject.value;
+  elements.deadlineProject.innerHTML = projects.map(project => `
+    <option value="${escapeAttribute(project.projectId)}">${escapeHtml(project.projectId)} — ${escapeHtml(project.title || project.projectId)}</option>
+  `).join('');
+  if (projects.some(project => project.projectId === previous)) elements.deadlineProject.value = previous;
+}
+
 function updateSelectedProjectTitle() {
   if (!elements.selectedProjectTitle) return;
   const selectedProjectId = elements.submitProject.value;
   const project = (state.dashboard?.projects || []).find(item => item.projectId === selectedProjectId);
-  const submitted = projectHasSubmission(selectedProjectId);
   if (!project) {
     elements.selectedProjectTitle.classList.add('hidden');
     elements.selectedProjectTitle.innerHTML = '';
     elements.submitButton.disabled = true;
     return;
   }
+  const submissionState = projectSubmissionState(project);
+  const workType = document.getElementById('workType');
+  if (workType && submissionState.workType) workType.value = submissionState.workType;
+  if (workType) workType.disabled = true;
   elements.selectedProjectTitle.classList.remove('hidden');
-  elements.selectedProjectTitle.classList.toggle('is-submitted', submitted);
+  elements.selectedProjectTitle.classList.toggle('is-submitted', !submissionState.canSubmit);
   elements.selectedProjectTitle.innerHTML = `
     <strong>${escapeHtml(project.title || project.projectId)}</strong>
-    <small>รหัสโครงงาน ${escapeHtml(project.projectId)}${submitted ? ' · ส่งงานแล้ว' : ''}</small>
+    <small>รหัสโครงงาน ${escapeHtml(project.projectId)} · ${escapeHtml(submissionState.message)}</small>
   `;
-  elements.submitButton.disabled = submitted;
-  elements.submitButton.textContent = submitted ? 'ส่งงานแล้ว' : 'ส่งงานให้อาจารย์';
+  elements.submitButton.disabled = !submissionState.canSubmit;
+  elements.submitButton.textContent = submissionState.canSubmit ? (submissionState.isRevision ? 'ส่งฉบับแก้ไขให้อาจารย์' : 'ส่งงานให้อาจารย์') : 'ยังไม่เปิดให้ส่ง';
 }
 
-function projectHasSubmission(projectId) {
-  if (!projectId) return false;
-  return (state.dashboard?.submissions || []).some(item => item.projectId === projectId);
+function projectSubmissionState(project) {
+  const current = project?.progressCurrent || {};
+  if (!current.processId) return { canSubmit: false, message: 'ส่งครบทุกระยะแล้ว', workType: '' };
+  const submissions = (state.dashboard?.submissions || []).filter(item => {
+    const stageId = item.stageId || submissionStageId(item);
+    return item.projectId === project.projectId && stageId === current.processId;
+  });
+  const latest = submissions[0];
+  const pending = latest && ['ส่งแล้ว', 'รอตรวจ'].includes(String(latest.status || ''));
+  const isRevision = latest?.status === 'ขอแก้ไข' || current.status === 'revision';
+  return {
+    canSubmit: !pending && !['approved', 'completed'].includes(String(current.status || '')),
+    isRevision,
+    workType: current.workType || stageWorkType(current.processId),
+    message: pending
+      ? `${current.title || 'ระยะปัจจุบัน'} · รอตรวจ`
+      : `${current.title || 'ระยะปัจจุบัน'}${isRevision ? ' · ส่งฉบับแก้ไขได้' : ' · เปิดให้ส่ง'}`
+  };
+}
+
+function submissionStageId(submission) {
+  const text = `${submission?.workType || ''} ${submission?.title || ''}`.toLowerCase();
+  if (text.includes('ความก้าว') || text.includes('progress')) return 'progress_1';
+  if (text.includes('ข้อเสนอ') || text.includes('โครงร่าง') || text.includes('proposal')) return 'proposal';
+  if (text.includes('สมบูรณ์') || text.includes('final') || text.includes('เล่ม')) return 'final_report';
+  return '';
+}
+
+function stageWorkType(processId) {
+  return {
+    progress_1: 'รายงานความก้าวหน้า',
+    proposal: 'ข้อเสนอโครงงาน',
+    final_report: 'รายงานฉบับสมบูรณ์'
+  }[processId] || '';
 }
 
 function applyRoleVisibility(role) {
   const isStudent = role === 'student';
-  const isReviewer = ['advisor', 'admin'].includes(role);
+  const isReviewer = ['advisor', 'co_advisor'].includes(role) && (state.dashboard?.projects || []).some(project =>
+    [state.auth?.user?.userId, state.auth?.user?.email].filter(Boolean).includes(project.advisorId)
+  );
   const isAdmin = role === 'admin';
 
   document.querySelector('[data-view="submit"]').classList.toggle('hidden', !isStudent);
   document.querySelector('[data-view="review"]').classList.toggle('hidden', !isReviewer);
   document.querySelector('[data-view="admin"]').classList.toggle('hidden', !isAdmin);
-  elements.openRequestModalButton.classList.toggle('hidden', !isStudent);
 
   if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (state.view === 'admin' && !isAdmin)) {
     switchView('overview');
@@ -2364,13 +2448,6 @@ function renderLoadingShell() {
   if (role === 'student') {
     renderStudentLoadingDashboard(user);
     elements.reviewQueue.innerHTML = loadingState('กำลังโหลดรายการตรวจงาน');
-    elements.requestStatsGrid.innerHTML = [1, 2, 3, 4].map(() => `
-      <div class="request-stat-card skeleton-card">
-        <span></span>
-        <strong></strong>
-      </div>
-    `).join('');
-    elements.requestList.innerHTML = loadingState('กำลังโหลดรายการคำร้อง');
     renderSubmitOptions([]);
     applyRoleVisibility(role);
     return;
@@ -2384,13 +2461,6 @@ function renderLoadingShell() {
   elements.projectList.innerHTML = loadingState('กำลังโหลดโครงงานและทีมอาจารย์ที่ปรึกษา');
   elements.submissionList.innerHTML = loadingState('กำลังโหลดประวัติการส่งงาน');
   elements.reviewQueue.innerHTML = loadingState('กำลังโหลดรายการตรวจงาน');
-  elements.requestStatsGrid.innerHTML = [1, 2, 3, 4].map(() => `
-    <div class="request-stat-card skeleton-card">
-      <span></span>
-      <strong></strong>
-    </div>
-  `).join('');
-  elements.requestList.innerHTML = loadingState('กำลังโหลดรายการคำร้อง');
   renderSubmitOptions([]);
   applyRoleVisibility(role);
 }
@@ -2612,21 +2682,7 @@ function getDemoStore() {
         status: 'กำลังดำเนินการ'
       }
     ],
-    submissions: [
-      {
-        submissionId: `S-${Date.now()}`,
-        projectId: 'PF-001',
-        title: 'ข้อเสนอโครงงานฉบับแรก',
-        workType: 'ข้อเสนอโครงงาน',
-        fileUrl: 'https://drive.google.com/',
-        note: 'ส่งให้อาจารย์ช่วยตรวจโครงร่างและวัตถุประสงค์',
-        status: 'ส่งแล้ว',
-        studentId: '68983244',
-        studentNames: 'ณภัทร ใจดี',
-        createdAt: now,
-        updatedAt: now
-      }
-    ]
+    submissions: []
   };
   localStorage.setItem(DEMO_KEY, JSON.stringify(data));
   return data;
@@ -2687,13 +2743,26 @@ async function demoApi(action, payload) {
 
   if (action === 'submitWork') {
     const project = store.projects.find(item => item.projectId === payload.projectId);
+    if (!project || state.auth.user.role !== 'student' || !splitValues(project.studentIds).includes(state.auth.user.studentId || state.auth.user.userId)) {
+      throw new Error('บัญชีนี้ไม่ได้อยู่ในโครงงานที่เลือก');
+    }
     const now = new Date().toISOString();
-    if (store.submissions.some(item => item.projectId === payload.projectId)) throw new Error('โครงงานนี้ส่งงานแล้ว ไม่สามารถส่งซ้ำได้');
+    const stageId = submissionStageId({ workType: payload.workType });
+    const stageOrder = ['progress_1', 'proposal', 'final_report'];
+    const currentStage = stageOrder.find(id => !store.submissions.some(item =>
+      item.projectId === project.projectId && submissionStageId(item) === id && item.status === 'อนุมัติ'
+    ));
+    if (stageId !== currentStage) throw new Error('ระยะนี้ยังไม่เปิดให้ส่ง');
+    const stageSubmissions = store.submissions.filter(item => item.projectId === payload.projectId && submissionStageId(item) === stageId);
+    const latest = stageSubmissions[0];
+    if (latest && ['ส่งแล้ว', 'รอตรวจ'].includes(latest.status)) throw new Error('งานระยะนี้อยู่ระหว่างรอตรวจ จึงยังส่งซ้ำไม่ได้');
     if (!payload.fileName || !String(payload.fileName).toLowerCase().endsWith('.pdf')) throw new Error('อัปโหลดได้เฉพาะไฟล์ PDF เท่านั้น');
     const fileUrl = `https://drive.google.com/demo/${encodeURIComponent(payload.fileName)}`;
     store.submissions.unshift({
       submissionId: `S-${Date.now()}`,
       projectId: payload.projectId,
+      stageId,
+      version: stageSubmissions.length + 1,
       title: project?.title || payload.workType || 'ไฟล์โครงงาน',
       workType: payload.workType,
       fileUrl,
@@ -2712,6 +2781,13 @@ async function demoApi(action, payload) {
   if (action === 'reviewSubmission') {
     const submission = store.submissions.find(item => item.submissionId === payload.submissionId);
     if (!submission) throw new Error('ไม่พบรายการส่งงาน');
+    const project = store.projects.find(item => item.projectId === submission.projectId);
+    if (!project || !['advisor', 'co_advisor'].includes(state.auth.user.role) || ![state.auth.user.userId, state.auth.user.email].filter(Boolean).includes(project.advisorId)) {
+      throw new Error('บัญชีนี้ไม่มีสิทธิ์ตรวจโครงงานนี้');
+    }
+    if (latestSubmissions(store.submissions.filter(item => item.projectId === submission.projectId)).find(item => submissionStageId(item) === submissionStageId(submission))?.submissionId !== submission.submissionId) {
+      throw new Error('ตรวจได้เฉพาะไฟล์ฉบับล่าสุด');
+    }
     submission.status = payload.status;
     submission.reviewerNote = payload.note;
     submission.updatedAt = new Date().toISOString();
@@ -2721,6 +2797,23 @@ async function demoApi(action, payload) {
 
   if (action === 'sendReminder') {
     return { count: demoDashboard(store, state.auth.user).reviewQueue.length };
+  }
+
+  if (action === 'updateDeadline') {
+    const project = store.projects.find(item => item.projectId === payload.projectId);
+    if (!project) throw new Error('ไม่พบโครงงาน');
+    project.deadlines = { ...(project.deadlines || {}), [payload.processId]: payload.dueDate };
+    if (payload.processId === 'final_report') project.dueDate = payload.dueDate;
+    setDemoStore(store);
+    return { projectId: payload.projectId, processId: payload.processId, dueDate: payload.dueDate };
+  }
+
+  if (action === 'installDeadlineAutomation') {
+    return { installed: true, schedule: 'ทุกวันประมาณ 08:00 น.' };
+  }
+
+  if (action === 'scanDeadlinesNow') {
+    return { sent: 0 };
   }
 
   if (action === 'createUser') {
@@ -2863,8 +2956,10 @@ function demoDashboard(store, user) {
   const submissions = store.submissions.filter(item => user.role === 'admin' || allowedIds.has(item.projectId)).map(item => {
     const project = projects.find(projectItem => projectItem.projectId === item.projectId) || {};
     const student = findDemoUser(store, item.studentId) || {};
-    const canReview = user.role === 'admin' || (user.role === 'advisor' && project.advisorId === user.userId);
-    const canViewFile = user.role === 'admin' || user.role === 'student' || canReview;
+    const canReview = ['advisor', 'co_advisor'].includes(user.role) && [user.userId, user.email].filter(Boolean).includes(project.advisorId);
+    const canViewFile = user.role === 'admin' || user.role === 'student' || canReview ||
+      (['advisor', 'co_advisor'].includes(user.role) && [user.userId, user.email].filter(Boolean).includes(project.coAdvisorId)) ||
+      (user.role === 'school_advisor' && (project.schoolAdvisorId === user.userId || project.school === user.school));
     return {
       ...item,
       studentPhotoUrl: student.photoUrl || '',
@@ -2875,9 +2970,24 @@ function demoDashboard(store, user) {
       fileUrl: canViewFile ? item.fileUrl : ''
     };
   });
-  const reviewQueue = ['advisor', 'admin'].includes(user.role)
-    ? submissions.filter(item => ['ส่งแล้ว', 'รอตรวจ'].includes(item.status))
+  const reviewQueue = ['advisor', 'co_advisor'].includes(user.role)
+    ? latestSubmissions(submissions).filter(item => item.canReview && ['ส่งแล้ว', 'รอตรวจ'].includes(item.status))
     : [];
+
+  projects.forEach(project => {
+    const steps = [
+      { processId: 'progress_1', title: 'รายงานความก้าวหน้า (Progress Report)', workType: 'รายงานความก้าวหน้า' },
+      { processId: 'proposal', title: 'โครงร่าง (Proposal)', workType: 'ข้อเสนอโครงงาน' },
+      { processId: 'final_report', title: 'รายงานฉบับสมบูรณ์ (Final Report)', workType: 'รายงานฉบับสมบูรณ์' }
+    ].map(step => {
+      const stageItems = submissions.filter(item => item.projectId === project.projectId && submissionStageId(item) === step.processId);
+      const latest = stageItems[0];
+      const status = latest?.status === 'อนุมัติ' ? 'approved' : (latest?.status === 'ขอแก้ไข' ? 'revision' : (latest ? 'reviewing' : 'not_started'));
+      return { ...step, status, dueDate: project.deadlines?.[step.processId] || (step.processId === 'final_report' ? project.dueDate : '') };
+    });
+    project.progressSteps = steps;
+    project.progressCurrent = steps.find(step => !['approved', 'completed'].includes(step.status)) || {};
+  });
 
   return {
     user,
@@ -2894,8 +3004,9 @@ function filterProjects(projects, user) {
     const key = user.studentId || user.userId;
     return projects.filter(project => splitValues(project.studentIds).includes(key));
   }
-  if (user.role === 'advisor') return projects.filter(project => project.advisorId === user.userId);
-  if (user.role === 'co_advisor') return projects.filter(project => project.coAdvisorId === user.userId);
+  if (['advisor', 'co_advisor'].includes(user.role)) return projects.filter(project =>
+    [user.userId, user.email].filter(Boolean).some(key => [project.advisorId, project.coAdvisorId].includes(key))
+  );
   if (user.role === 'school_advisor') return projects.filter(project => project.schoolAdvisorId === user.userId || project.school === user.school);
   return [];
 }
