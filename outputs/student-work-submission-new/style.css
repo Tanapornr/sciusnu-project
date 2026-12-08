@@ -4126,3 +4126,199 @@ body.student-page .ambient {
     display: grid;
   }
 }
+
+/* Unified iOS-inspired visual language for every role. */
+:root {
+  --bg: #f2f5fa;
+  --paper: rgba(255, 255, 255, 0.82);
+  --ink: #18243a;
+  --muted: #66748b;
+  --line: rgba(44, 75, 123, 0.12);
+  --primary: #1674e8;
+  --primary-dark: #0759bc;
+  --primary-soft: #e8f2ff;
+  --accent: #57b9e8;
+  --accent-soft: #eaf7ff;
+  --shadow: 0 18px 45px rgba(38, 67, 111, 0.09);
+  --radius-xl: 30px;
+  --radius-lg: 24px;
+  --radius-md: 17px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", system-ui, sans-serif;
+}
+
+body,
+body.student-page {
+  background: radial-gradient(circle at 85% 0, #dceeff 0, transparent 38rem), #f2f5fa;
+}
+
+.ambient-one { background: rgba(59, 137, 229, 0.13); }
+.ambient-two { background: rgba(91, 195, 230, 0.13); }
+
+.glass-card,
+.student-card {
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+}
+
+button,
+a,
+input,
+select,
+textarea { -webkit-tap-highlight-color: transparent; }
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgba(22, 116, 232, 0.4);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea,
+.login-field input {
+  border-color: rgba(44, 75, 123, 0.14);
+  border-radius: 14px;
+  color: var(--ink);
+  background: rgba(249, 251, 255, 0.9);
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.login-field input:focus {
+  border-color: #2181ed;
+  box-shadow: 0 0 0 4px rgba(22, 116, 232, 0.13);
+}
+
+.primary-button,
+.login-card .primary-button,
+.student-orange-button,
+.contact-action.primary {
+  border: 0;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, #2389f5, #1167d8);
+  box-shadow: 0 10px 24px rgba(20, 105, 216, 0.2);
+}
+
+.primary-button:hover,
+.login-card .primary-button:hover,
+.student-orange-button:hover { filter: brightness(1.04); }
+
+.login-layout {
+  background: radial-gradient(circle at 14% 12%, #fff 0, transparent 30rem),
+    linear-gradient(145deg, #f7faff, #eaf2fb);
+}
+
+.login-layout::before {
+  right: -9vw;
+  bottom: -17vw;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #b5dcff, #62b4f1 64%, #337fde);
+  box-shadow: -28px -28px 100px rgba(53, 133, 221, 0.14);
+}
+
+.login-layout::after {
+  background: radial-gradient(circle at 45% 35%, rgba(54, 131, 218, 0.1), transparent 30rem);
+}
+
+.sat-brand strong,
+.login-hero h1 strong,
+.login-options a,
+.contact-hero span { color: #126ed5; }
+.orange-rule { background: #2389f5; }
+.sat-atom { background: transparent; box-shadow: none; }
+.sat-atom::before,
+.sat-atom::after { border-color: #8dbbe8; }
+.sat-atom i { border-color: #1674e8; }
+.sat-atom b { background: #1674e8; box-shadow: 0 0 0 0.34rem rgba(35, 137, 245, 0.13); }
+.login-hero h1 { color: #1a2b45; }
+.login-hero h1 em { color: #58718e; }
+.login-hero p { color: #53647d; }
+.login-card { border-radius: 30px; background: rgba(255, 255, 255, 0.88); box-shadow: 0 28px 75px rgba(40, 88, 150, 0.15); }
+.login-lock { background: linear-gradient(135deg, #50b4ff, #1674e8); box-shadow: 0 16px 36px rgba(22, 116, 232, 0.22); }
+.login-card h2 { color: #1a2b45; }
+.remember-row input { accent-color: #1674e8; }
+.login-footer { color: #53647d; background: rgba(241, 247, 255, 0.88); border-top: 1px solid rgba(30, 91, 156, 0.09); }
+
+.sidebar,
+.student-shell .sidebar {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 8px 0 30px rgba(38, 67, 111, 0.06);
+}
+.student-shell .sidebar { border-right: 1px solid rgba(44, 75, 123, 0.09); }
+.student-shell .brand-line { border-bottom-color: rgba(44, 75, 123, 0.1); }
+.student-shell .brand-line .brand-mark,
+.brand-mark { color: #fff; background: linear-gradient(145deg, #4db7ff, #126ee2); border: 0; box-shadow: 0 8px 20px rgba(21, 110, 215, 0.18); }
+.student-shell .brand-line strong { color: #126ed5; }
+.student-shell .brand-line span { color: var(--muted); }
+.nav-item,
+.student-shell .nav-item { color: #4b5e78; border-radius: 14px; }
+.nav-item.active,
+.nav-item:hover,
+.student-shell .nav-item.active,
+.student-shell .nav-item:hover {
+  color: #0759bc;
+  background: #e8f2ff;
+  box-shadow: none;
+  transform: none;
+}
+.student-shell .sidebar .ghost-button { color: #395472; background: #f4f8fd; border-color: rgba(44, 75, 123, 0.1); }
+.student-shell .workspace { background: #f2f5fa; }
+.topbar,
+.student-shell .topbar { background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(238,247,255,.86)); }
+.topbar::before { background: rgba(87, 174, 245, 0.09); }
+.topbar::after { background: rgba(111, 202, 238, 0.12); }
+.eyebrow { color: #126ed5; }
+.stat-card { border: 1px solid rgba(255, 255, 255, 0.9); background: rgba(255,255,255,.9); }
+.stat-card::after { background: linear-gradient(90deg, #2389f5, #74c7ed); }
+
+.student-profile-photo,
+.student-camera-badge,
+.contact-avatar { background: linear-gradient(135deg, #52b5f5, #1674e8); box-shadow: 0 12px 26px rgba(22, 116, 232, 0.18); }
+.student-outline-button { border-color: #2389f5; color: #126ed5; }
+.student-progress-meter { background: #d9eafa; }
+.student-progress-meter span { background: linear-gradient(90deg, #2389f5, #74c7ed); }
+.contact-hero span { color: #126ed5; }
+.contact-card { background: radial-gradient(circle at top right, rgba(91, 176, 241, 0.1), transparent 18rem), #fff; }
+.student-shell .profile-pill span { color: #126ed5; background: #e8f2ff; }
+.student-greeting h1 { color: #126ed5; }
+.student-document-icon,
+.student-project-main p span,
+.student-mini-mail { color: #126ed5; background: #e8f2ff; }
+.student-mini-person.is-clickable:hover { background: #f1f7ff; box-shadow: 0 8px 18px rgba(22, 116, 232, 0.08); }
+.student-mini-mail:hover { background: #dcecff; }
+.student-project-progress { border-color: rgba(22, 116, 232, 0.14); background: #f3f8ff; }
+.student-project-progress span,
+.student-project-progress small { color: #355f99; }
+.student-calendar-date span { background: linear-gradient(135deg, #2389f5, #1167d8); }
+.student-table-button { border-color: #2389f5; color: #126ed5; }
+.student-file-icon.slide { background: #458fe5; }
+.student-shell .topbar { background: rgba(255, 255, 255, 0.9); }
+.student-bell-button { color: #126ed5; background: #e8f2ff; }
+.student-bell-button b { background: #1674e8; }
+.contact-avatar { border-color: #e8f2ff; }
+
+@media (max-width: 1040px) {
+  .login-layout { height: auto; min-height: 100svh; }
+}
+
+@media (max-width: 680px) {
+  .login-layout { padding: 1.3rem 1rem; }
+  .login-card { border-radius: 24px; }
+  .login-footer { margin: 0 -1rem -1.3rem; }
+  .app-layout { width: min(100% - 1rem, 1500px); }
+  .sidebar { gap: 0.8rem; padding: 0.9rem; border-radius: 22px; }
+  .nav-list,
+  .student-shell .nav-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nav-item,
+  .student-shell .nav-item { min-height: 46px; text-align: center; justify-content: center; padding: 0.7rem; }
+  .topbar { min-height: 0; }
+}
