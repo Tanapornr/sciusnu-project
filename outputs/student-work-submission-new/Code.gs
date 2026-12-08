@@ -227,6 +227,7 @@ function dashboard_(user) {
     projects: projects,
     submissions: submissions,
     reviewQueue: reviewQueue,
+    notificationSummary: notificationSummary_(readRows_(SHEETS.deadlineNotifications), projectIds),
     options: DATA_OPTIONS,
     stats: {
       projects: projects.length,
@@ -234,6 +235,39 @@ function dashboard_(user) {
       pending: reviewQueue.length,
       approved: submissions.filter(function (submission) { return submission.status === 'อนุมัติ'; }).length
     }
+  };
+}
+
+function notificationSummary_(rows, projectIds) {
+  var allowed = {};
+  projectIds.forEach(function (id) { allowed[String(id)] = true; });
+  var entries = rows.filter(function (row) { return allowed[String(row.projectId)] && row.sentAt; }).map(function (row) {
+    var recipients = split_(row.recipients).filter(function (email) { return !!email; });
+    return {
+      projectId: String(row.projectId || ''),
+      processId: String(row.processId || ''),
+      daysBefore: Number(row.daysBefore) || 0,
+      sentAt: String(row.sentAt || ''),
+      recipients: recipients
+    };
+  });
+  entries.sort(function (a, b) { return new Date(b.sentAt) - new Date(a.sentAt); });
+  var people = {};
+  var deliveries = 0;
+  var sevenDays = 0;
+  var threeDays = 0;
+  entries.forEach(function (entry) {
+    deliveries += entry.recipients.length;
+    if (entry.daysBefore === 7) sevenDays += entry.recipients.length;
+    if (entry.daysBefore === 3) threeDays += entry.recipients.length;
+    entry.recipients.forEach(function (email) { people[email.toLowerCase()] = true; });
+  });
+  return {
+    people: Object.keys(people).length,
+    deliveries: deliveries,
+    sevenDays: sevenDays,
+    threeDays: threeDays,
+    recent: entries.slice(0, 10)
   };
 }
 

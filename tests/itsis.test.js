@@ -69,9 +69,18 @@ context.MailApp.sendEmail = (email, subject) => emails.push({ email, subject });
 
 assert.equal(context.runDeadlineNotifications().sent, 1);
 assert.equal(emails[0].email, 'one@nu.ac.th');
+let notificationSummary = context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']);
+assert.equal(notificationSummary.people, 1);
+assert.equal(notificationSummary.deliveries, 1);
+assert.equal(notificationSummary.sevenDays, 1);
+assert.equal(context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-SE-02']).deliveries, 0);
 assert.equal(context.runDeadlineNotifications().sent, 0, 'repeat scan must not resend');
 rows.ProjectProgress[0].dueDate = dueIn(3);
 assert.equal(context.runDeadlineNotifications().sent, 1);
+notificationSummary = context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']);
+assert.equal(notificationSummary.people, 1, 'repeat recipient counts once');
+assert.equal(notificationSummary.deliveries, 2);
+assert.equal(notificationSummary.threeDays, 1);
 rows.ProjectProgress[0].status = 'approved';
 assert.equal(context.runDeadlineNotifications().sent, 0);
 rows.ProjectProgress[0].status = 'not_started';

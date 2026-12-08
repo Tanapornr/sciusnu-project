@@ -41,6 +41,7 @@ const elements = {
   userName: document.getElementById('userName'),
   userEmail: document.getElementById('userEmail'),
   statsGrid: document.getElementById('statsGrid'),
+  notificationSummary: document.getElementById('notificationSummary'),
   projectList: document.getElementById('projectList'),
   submissionList: document.getElementById('submissionList'),
   reviewQueue: document.getElementById('reviewQueue'),
@@ -494,6 +495,7 @@ function render() {
     renderStudentDashboard(data);
   } else {
     renderStats(data.stats || deriveStats(projects, submissions, queue));
+    renderNotificationSummary(data.notificationSummary);
     renderProjects(projects);
     renderSubmissions(submissions);
   }
@@ -569,6 +571,29 @@ function renderStats(stats) {
       <strong>${escapeHtml(value)}</strong>
     </div>
   `).join('');
+}
+
+function renderNotificationSummary(summary) {
+  if (!elements.notificationSummary) return;
+  const data = summary || { people: 0, deliveries: 0, sevenDays: 0, threeDays: 0, recent: [] };
+  const recent = Array.isArray(data.recent) ? data.recent : [];
+  elements.notificationSummary.innerHTML = `
+    <div class="section-head"><div><span class="eyebrow">Notification Agent</span><h2>สรุปการแจ้งเตือนกำหนดส่ง</h2><p>นับจากอีเมลที่ส่งและบันทึกสำเร็จในโครงงานที่คุณดูแล</p></div></div>
+    <div class="notification-metrics">
+      <div><span>ผู้รับไม่ซ้ำ</span><strong>${escapeHtml(data.people || 0)}</strong><small>คน</small></div>
+      <div><span>อีเมลที่ส่ง</span><strong>${escapeHtml(data.deliveries || 0)}</strong><small>ครั้ง</small></div>
+      <div><span>ก่อนกำหนด 7 วัน</span><strong>${escapeHtml(data.sevenDays || 0)}</strong><small>ฉบับ</small></div>
+      <div><span>ก่อนกำหนด 3 วัน</span><strong>${escapeHtml(data.threeDays || 0)}</strong><small>ฉบับ</small></div>
+    </div>
+    <h3>รายการแจ้งเตือนล่าสุด</h3>
+    ${recent.length ? `<div class="notification-list">${recent.map(item => `
+      <div class="notification-item">
+        <div><strong>${escapeHtml(item.projectId || '-')}</strong><small>${escapeHtml(item.processId || '-')} · ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน · ${escapeHtml(formatDate(item.sentAt))}</small></div>
+        <span>ส่งถึง ${escapeHtml((item.recipients || []).length)} คน</span>
+        <small class="notification-recipients">${escapeHtml((item.recipients || []).join(', '))}</small>
+      </div>
+    `).join('')}</div>` : '<p class="notification-empty">ยังไม่มีอีเมลแจ้งเตือนที่ส่งสำเร็จ เมื่อกำหนดเวลาและมีอีเมลผู้รับ ระบบจะแสดงผลที่นี่</p>'}
+  `;
 }
 
 function renderStudentDashboard(data) {
