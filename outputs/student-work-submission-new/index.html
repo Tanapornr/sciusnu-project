@@ -200,13 +200,13 @@
               </div>
             </div>
             <form id="projectForm" class="stack">
-              <label>รหัสโครงงาน <input id="newProjectId" required></label>
+              <label>รหัสโครงงาน <input id="newProjectId" placeholder="SSC13-CH-01" pattern="SSC[0-9]{1,2}-(CH|SE|FD|MMA)-[0-9]{2,3}" required></label>
               <label>ชื่อโครงงาน <input id="newProjectTitle" required></label>
               <label>รหัสนักเรียนในกลุ่ม <input id="newProjectStudents" placeholder="คั่นด้วยเครื่องหมาย ,"></label>
               <label>ชื่อนักเรียน <input id="newProjectStudentNames" placeholder="คั่นด้วยเครื่องหมาย ,"></label>
-              <label>อีเมลอาจารย์ที่ปรึกษาหลัก <input id="newAdvisorId" type="email"></label>
-              <label>อีเมลอาจารย์ที่ปรึกษาร่วม <input id="newCoAdvisorId" type="email"></label>
-              <label>อีเมลอาจารย์ที่ปรึกษาโรงเรียน <input id="newSchoolAdvisorId" type="email"></label>
+              <label>รหัสบัญชีอาจารย์ที่ปรึกษาหลัก <input id="newAdvisorId" placeholder="ชื่อบัญชีในชีต NEW_Users"></label>
+              <label>รหัสบัญชีอาจารย์ที่ปรึกษาร่วม <input id="newCoAdvisorId" placeholder="ชื่อบัญชีในชีต NEW_Users"></label>
+              <label>รหัสบัญชีอาจารย์ที่ปรึกษาโรงเรียน <input id="newSchoolAdvisorId" placeholder="ชื่อบัญชีในชีต NEW_Users"></label>
               <label>โรงเรียน <input id="newProjectSchool"></label>
               <label>กำหนดส่ง <input id="newDueDate" type="date"></label>
               <button class="primary-button" type="submit">บันทึกโครงงาน</button>

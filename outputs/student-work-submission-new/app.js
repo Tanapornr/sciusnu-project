@@ -11,54 +11,12 @@ const roleText = {
   admin: 'ผู้ดูแลระบบ'
 };
 
-const requestTypes = {
-  add_university_advisor: {
-    label: 'เพิ่มอาจารย์ที่ปรึกษามหาวิทยาลัย',
-    description: 'คำร้องประเภทนี้ปิดรับชั่วคราว',
-    icon: '🏫',
-    disabled: true
-  },
-  add_school_advisor: {
-    label: 'เพิ่มอาจารย์ที่ปรึกษาโรงเรียน',
-    description: 'คำร้องประเภทนี้ปิดรับชั่วคราว',
-    icon: '🏫',
-    disabled: true
-  },
-  withdraw_advisor: {
-    label: 'ถอดถอนอาจารย์ที่ปรึกษา',
-    description: 'คำร้องประเภทนี้ปิดรับชั่วคราว',
-    icon: '🚫',
-    disabled: true
-  },
-  project_name: {
-    label: 'เปลี่ยนชื่อโครงงาน',
-    description: 'ขอเปลี่ยนชื่อโครงงานภาษาไทยและ/หรืออังกฤษ',
-    icon: '✏️'
-  },
-  project_branch: {
-    label: 'เปลี่ยนสาขาโครงงาน',
-    description: 'ขอเปลี่ยนสาขาหรือประเภทของโครงงาน',
-    icon: '🔄'
-  },
-  other: {
-    label: 'คำร้องอื่น ๆ',
-    description: 'คำร้องอื่น ๆ ที่ไม่อยู่ในประเภทข้างต้น',
-    icon: '📝'
-  }
-};
-
 const state = {
   auth: null,
   dashboard: null,
   view: 'overview',
   defaultViewApplied: false,
-  projectCohort: 'all',
-  requestWizard: {
-    step: 1,
-    type: '',
-    payload: {},
-    submitting: false
-  }
+  projectCohort: 'all'
 };
 
 const elements = {
@@ -86,16 +44,6 @@ const elements = {
   projectList: document.getElementById('projectList'),
   submissionList: document.getElementById('submissionList'),
   reviewQueue: document.getElementById('reviewQueue'),
-  requestStatsGrid: document.getElementById('requestStatsGrid'),
-  requestList: document.getElementById('requestList'),
-  openRequestModalButton: document.getElementById('openRequestModalButton'),
-  requestModal: document.getElementById('requestModal'),
-  closeRequestModalButton: document.getElementById('closeRequestModalButton'),
-  requestStepText: document.getElementById('requestStepText'),
-  requestSteps: document.getElementById('requestSteps'),
-  requestModalBody: document.getElementById('requestModalBody'),
-  requestBackButton: document.getElementById('requestBackButton'),
-  requestNextButton: document.getElementById('requestNextButton'),
   submitProject: document.getElementById('submitProject'),
   selectedProjectTitle: document.getElementById('selectedProjectTitle'),
   submitForm: document.getElementById('submitForm'),
@@ -292,87 +240,6 @@ function bindEvents() {
   });
 }
 
-function setupGoogleAuth() {
-  const buttonSlot = document.getElementById('googleSignInButton');
-  const fallback = document.getElementById('googleLoginFallback');
-  const hint = document.getElementById('googleLoginHint');
-  if (!buttonSlot || !fallback) return;
-
-  if (!CONFIG.GOOGLE_CLIENT_ID) {
-    buttonSlot.classList.add('hidden');
-    fallback.classList.remove('hidden');
-    if (hint) hint.textContent = 'ต้องตั้งค่า GOOGLE_CLIENT_ID ก่อนใช้งาน Gmail Auth';
-    return;
-  }
-
-  loadExternalScript('https://accounts.google.com/gsi/client')
-    .then(() => {
-      window.google.accounts.id.initialize({
-        client_id: CONFIG.GOOGLE_CLIENT_ID,
-        callback: handleGoogleCredential,
-        ux_mode: 'popup'
-      });
-      fallback.classList.add('hidden');
-      buttonSlot.classList.remove('hidden');
-      window.google.accounts.id.renderButton(buttonSlot, {
-        type: 'standard',
-        theme: 'outline',
-        size: 'large',
-        shape: 'rectangular',
-        text: 'signin_with',
-        logo_alignment: 'left',
-        width: Math.min(360, buttonSlot.offsetWidth || 360)
-      });
-      if (hint) hint.textContent = 'ระบบจะตรวจอีเมล Gmail กับบัญชีใน Google Sheet';
-    })
-    .catch(() => {
-      buttonSlot.classList.add('hidden');
-      fallback.classList.remove('hidden');
-      if (hint) hint.textContent = 'โหลด Google Login ไม่สำเร็จ กรุณาใช้รหัสผ่านหรือรีเฟรชหน้า';
-    });
-}
-
-function loadExternalScript(src) {
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${src}"]`);
-    if (existing) {
-      existing.addEventListener('load', resolve, { once: true });
-      if (window.google?.accounts?.id) resolve();
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = true;
-    script.defer = true;
-    script.onload = resolve;
-    script.onerror = reject;
-    document.head.appendChild(script);
-  });
-}
-
-async function handleGoogleCredential(response) {
-  try {
-    if (!response?.credential) throw new Error('ไม่พบข้อมูลยืนยันตัวตนจาก Google');
-    const result = await api('googleLogin', { credential: response.credential });
-    await enterAuthenticatedSession(result, 'google');
-    toast(`ยินดีต้อนรับ ${result.user.name} ผ่าน Gmail`);
-  } catch (error) {
-    toast(error.message, true);
-  }
-}
-
-async function handleDemoGoogleLogin() {
-  try {
-    const email = elements.account.value.trim();
-    if (!email) throw new Error('กรุณากรอกอีเมลในช่องชื่อผู้ใช้ก่อน');
-    const result = await api('googleLogin', { email });
-    await enterAuthenticatedSession(result, 'google');
-    toast(`ยินดีต้อนรับ ${result.user.name} ผ่าน Gmail`);
-  } catch (error) {
-    toast(error.message, true);
-  }
-}
-
 async function handleLogin(event) {
   event.preventDefault();
   setBusy(elements.loginButton, true, 'กำลังเข้าสู่ระบบ...');
@@ -464,7 +331,7 @@ async function handleSubmitWork(event) {
     });
     elements.submitForm.reset();
     updateSelectedProjectTitle();
-    toast('ส่งงานเรียบร้อยและแจ้งอาจารย์ทางอีเมลแล้ว');
+    toast('ส่งงานเรียบร้อยแล้ว');
     await loadDashboard();
     switchView('overview');
   } catch (error) {
@@ -481,7 +348,7 @@ async function reviewSubmission(submissionId, status) {
 
   try {
     await api('reviewSubmission', { submissionId, status, note });
-    toast(status === 'อนุมัติ' ? 'อนุมัติงานและแจ้งนักเรียนแล้ว' : 'ส่งงานกลับให้นักเรียนแก้ไขแล้ว');
+    toast(status === 'อนุมัติ' ? 'อนุมัติงานแล้ว' : 'ส่งงานกลับให้นักเรียนแก้ไขแล้ว');
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
@@ -554,12 +421,13 @@ async function handleCreateProject(event) {
 async function handleUpdateDeadline(event) {
   event.preventDefault();
   try {
-    await api('updateDeadline', {
+    if (!elements.deadlineAt.value) throw new Error('กรุณากำหนดวันและเวลา');
+    const result = await api('updateDeadline', {
       projectId: elements.deadlineProject.value,
       processId: elements.deadlineStage.value,
-      dueDate: elements.deadlineAt.value
+      dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
-    toast('บันทึกกำหนดส่งและสร้างกิจกรรมใน Google Calendar แล้ว');
+    toast(result.calendarCreated ? 'บันทึกกำหนดส่งและสร้างกิจกรรมใน Google Calendar แล้ว' : 'บันทึกกำหนดส่งแล้ว แต่ Google Calendar ยังรออนุญาตจากเจ้าของระบบ', !result.calendarCreated);
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
@@ -642,7 +510,6 @@ function applyStudentShell(role) {
   document.body.classList.toggle('student-page', isStudent);
   updateStudentNavigation(isStudent);
   updateStudentBrand(isStudent);
-  updateStudentTopbar(isStudent);
 }
 
 function updateStudentNavigation(isStudent) {
@@ -669,14 +536,6 @@ function updateStudentNavigation(isStudent) {
 
   nav.querySelector('[data-view="review"]')?.classList.add('hidden');
   nav.querySelector('[data-view="admin"]')?.classList.add('hidden');
-  if (!nav.querySelector('[data-student-extra-nav]')) {
-    nav.insertAdjacentHTML('beforeend', `
-      <button class="nav-item student-extra-nav" type="button" data-student-extra-nav>□ ปฏิทินกำหนดการ</button>
-      <button class="nav-item student-extra-nav" type="button" data-student-extra-nav>◇ ประกาศ/ข่าวสาร</button>
-      <button class="nav-item student-extra-nav" type="button" data-student-extra-nav>⇩ ดาวน์โหลดเอกสาร</button>
-      <button class="nav-item student-extra-nav" type="button" data-student-extra-nav>☏ ติดต่อสอบถาม</button>
-    `);
-  }
 }
 
 function updateStudentBrand(isStudent) {
@@ -694,24 +553,6 @@ function updateStudentBrand(isStudent) {
   if (mark) mark.textContent = 'PF';
   if (title) title.textContent = 'ProjectFlow';
   if (subtitle) subtitle.textContent = 'Student submission';
-}
-
-function updateStudentTopbar(isStudent) {
-  const topbar = document.querySelector('.topbar');
-  const profilePill = document.querySelector('.profile-pill');
-  if (!topbar) return;
-  if (!isStudent) {
-    document.getElementById('studentBellButton')?.remove();
-    return;
-  }
-  if (!document.getElementById('studentBellButton') && profilePill) {
-    profilePill.insertAdjacentHTML('beforebegin', `
-      <button id="studentBellButton" class="student-bell-button" type="button" aria-label="การแจ้งเตือน">
-        <span>🔔</span>
-        <b>3</b>
-      </button>
-    `);
-  }
 }
 
 function renderStats(stats) {
@@ -774,7 +615,7 @@ function studentProfilePanel(user) {
         ${studentInfoRow('▦', studentId, 'รหัสนักเรียน')}
       </div>
       <div class="student-profile-actions">
-        <button class="student-outline-button" type="button" data-photo-trigger>แก้ไขข้อมูลส่วนตัว</button>
+        <button class="student-outline-button" type="button" data-photo-trigger>เปลี่ยนรูปโปรไฟล์</button>
         <button class="student-muted-button" type="button" data-open-password-modal>เปลี่ยนรหัสผ่าน</button>
       </div>
     </article>
@@ -825,10 +666,11 @@ function studentLegendRow(type, label, value) {
 }
 
 function studentSubmissionSummary(submissions) {
-  const total = Math.max(4, submissions.length);
-  const approved = submissions.filter(item => item.status === 'อนุมัติ').length;
-  const pending = submissions.filter(item => ['ส่งแล้ว', 'รอตรวจ', 'รอตรวจสอบ'].includes(item.status)).length;
-  const submittedOther = Math.max(submissions.length - approved - pending, 0);
+  const latest = latestSubmissions(submissions);
+  const total = 3;
+  const approved = latest.filter(item => item.status === 'อนุมัติ').length;
+  const pending = latest.filter(item => ['ส่งแล้ว', 'รอตรวจ', 'รอตรวจสอบ'].includes(item.status)).length;
+  const submittedOther = latest.filter(item => item.status === 'ขอแก้ไข').length;
   const sent = approved + submittedOther;
   const missing = Math.max(total - sent - pending, 0);
   const sentEnd = Math.round((sent / total) * 360);
@@ -840,7 +682,8 @@ function studentProjectPanel(project, user) {
   const hasProject = Boolean(project.projectId || project.title);
   const title = project.title || 'ยังไม่มีโครงงานในบัญชีนี้';
   const status = project.status || (hasProject ? 'กำลังดำเนินการ' : 'รอข้อมูลโครงงาน');
-  const dueLabel = project.dueDate ? dateOnlyLabel(project.dueDate) : 'ยังไม่กำหนด';
+  const nextDue = project.progressCurrent?.dueDate || '';
+  const dueLabel = nextDue ? dateOnlyLabel(nextDue) : 'ยังไม่กำหนด';
   const students = projectStudentsForDashboard(project, user);
   const advisors = projectAdvisorsForDashboard(project);
   return `
@@ -1352,6 +1195,8 @@ function renderProjects(projects) {
 
 function projectCohort(project) {
   const id = String(project?.projectId || '').trim();
+  const ssc = id.match(/^(SSC\d{1,2})-/i)?.[1];
+  if (ssc) return ssc.toUpperCase();
   const number = id.match(/^(\d{1,2})-/)?.[1];
   if (number) return `SSC${number}`;
   return id.split('-').slice(0, 1).join('') || '';
@@ -1588,606 +1433,6 @@ function avatarMarkup(photoUrl, name, className) {
       ${photoUrl ? `<img src="${escapeAttribute(photoUrl)}" alt="${escapeAttribute(name || 'รูปโปรไฟล์')}">` : escapeHtml(initial)}
     </span>
   `;
-}
-
-function renderRequests(requests, stats) {
-  renderRequestStats(stats || deriveRequestStats(requests));
-
-  if (!requests.length) {
-    elements.requestList.innerHTML = `
-      <div class="request-empty">
-        <strong>ยังไม่มีคำร้องในหมวดนี้</strong>
-        <span>เริ่มจากการกด “ยื่นคำร้องใหม่” เพื่อสร้างรายการแรก</span>
-      </div>
-    `;
-    return;
-  }
-
-  elements.requestList.innerHTML = requests.map(request => {
-    const payload = request.payloadData || {};
-    const signatures = request.signaturesData || [];
-    const signed = signatures.filter(item => item.status === 'signed').length;
-    const total = signatures.length || 1;
-    return `
-      <article class="request-card">
-        <div class="request-card-head">
-          <span class="request-type">${escapeHtml(request.typeText || requestTypeLabel(request.requestType))}</span>
-          <span class="pill ${requestStatusClass(request.status)}">${escapeHtml(request.status || 'รอดำเนินการ')}</span>
-        </div>
-        <h3>${escapeHtml(request.projectTitle || request.projectId)}</h3>
-        <p>${escapeHtml(requestDetailText(request, payload))}</p>
-        <div class="request-owner-line">
-          <span>เจ้าของเรื่อง</span>
-          <strong>${escapeHtml(request.requesterName || '-')}</strong>
-          <small>${escapeHtml(request.requesterId || '')}</small>
-        </div>
-        <div class="request-progress">
-          <span style="width:${Math.round((signed / total) * 100)}%"></span>
-        </div>
-        <div class="request-meta">
-          <span>ลายเซ็น ${escapeHtml(request.progressText || `${signed}/${total}`)}</span>
-          <span>คิวถัดไป: ${escapeHtml(request.currentSignerName || 'ครบทุกลำดับ')}</span>
-          <span>${formatDate(request.createdAt)}</span>
-        </div>
-        <div class="signature-list">
-          ${signatures.map(signer => `
-            <span class="${signer.status === 'signed' ? 'is-signed' : ''}">
-              ${escapeHtml(signer.label)} · ${escapeHtml(signer.name || '-')}
-              <small>${signer.status === 'signed' ? `เซ็นแล้ว: ${escapeHtml(signer.signature || signer.signedName || signer.name || '-')}` : 'รอเซ็น'}</small>
-            </span>
-          `).join('')}
-        </div>
-        ${request.pdfUrl ? `
-          <a class="mini-button link request-pdf-link" href="${escapeAttribute(request.pdfUrl)}" target="_blank" rel="noopener">
-            เปิด PDF คำร้องพร้อมลายเซ็น
-          </a>
-        ` : ''}
-        ${request.canSign ? `
-          <button class="primary-button request-sign-button" type="button" data-sign-request="${escapeAttribute(request.requestId)}">
-            เซ็นอิเล็กทรอนิกส์
-          </button>
-        ` : ''}
-      </article>
-    `;
-  }).join('');
-}
-
-function renderRequestStats(stats) {
-  const items = [
-    ['ทั้งหมด', stats.total || 0],
-    ['รอดำเนินการ', stats.pending || 0],
-    ['อนุมัติแล้ว', stats.approved || 0],
-    ['ปฏิเสธแล้ว', stats.rejected || 0]
-  ];
-  elements.requestStatsGrid.innerHTML = items.map(([label, value]) => `
-    <div class="request-stat-card">
-      <strong>${escapeHtml(value)}</strong>
-      <span>${escapeHtml(label)}</span>
-    </div>
-  `).join('');
-}
-
-function deriveRequestStats(requests) {
-  return {
-    total: requests.length,
-    pending: requests.filter(item => item.status === 'รอดำเนินการ').length,
-    approved: requests.filter(item => item.status === 'อนุมัติแล้ว').length,
-    rejected: requests.filter(item => item.status === 'ปฏิเสธแล้ว').length
-  };
-}
-
-function requestDetailText(request, payload) {
-  if (request.requestType === 'project_name') {
-    return `ชื่อใหม่: ${payload.newTitleTh || payload.newTitleEn || '-'}`;
-  }
-  if (request.requestType === 'project_branch') {
-    return `สาขาปัจจุบัน ${payload.currentBranch || '-'} → สาขาใหม่ ${payload.newBranch || '-'}`;
-  }
-  return payload.otherSubject || payload.otherDetail || 'คำร้องอื่น ๆ';
-}
-
-function currentRequestProject(projectId) {
-  return (state.dashboard?.projects || []).find(item => item.projectId === projectId) || {};
-}
-
-function requestDocumentDetailText(type, payload, project) {
-  if (type === 'project_name') {
-    return `ขอเปลี่ยนชื่อจาก “${project.title || '-'}” เป็น “${payload.newTitleTh || payload.newTitleEn || '-'}”`;
-  }
-  if (type === 'project_branch') {
-    return `ขอเปลี่ยนรหัส/สาขาโครงงานจาก “${payload.currentBranch || project.school || '-'}” เป็น “${payload.newBranch || '-'}”`;
-  }
-  return payload.otherDetail || payload.otherSubject || '-';
-}
-
-function requestTypeLabel(type) {
-  return requestTypes[type]?.label || 'คำร้องทั่วไป';
-}
-
-function requestStatusClass(status) {
-  if (status === 'อนุมัติแล้ว') return 'success';
-  if (status === 'ปฏิเสธแล้ว') return 'danger';
-  return 'warning';
-}
-
-function openRequestModal() {
-  if (state.auth?.user?.role !== 'student') {
-    toast('เฉพาะนักเรียนเท่านั้นที่ยื่นคำร้องใหม่ได้', true);
-    return;
-  }
-  if (!(state.dashboard?.projects || []).length) {
-    toast('ไม่พบโครงงานในบัญชีนี้', true);
-    return;
-  }
-  state.requestWizard = {
-    step: 1,
-    type: '',
-    payload: {},
-    submitting: false
-  };
-  elements.requestModal.classList.remove('hidden');
-  renderRequestModal();
-}
-
-function closeRequestModal() {
-  elements.requestModal.classList.add('hidden');
-}
-
-function selectRequestType(type) {
-  if (requestTypes[type]?.disabled) return;
-  state.requestWizard.type = type;
-  renderRequestModal();
-}
-
-function previousRequestStep() {
-  if (state.requestWizard.step === 1) {
-    closeRequestModal();
-    return;
-  }
-  if (state.requestWizard.step === 4) {
-    closeRequestModal();
-    return;
-  }
-  state.requestWizard.step -= 1;
-  renderRequestModal();
-}
-
-async function nextRequestStep() {
-  try {
-    if (state.requestWizard.step === 1) {
-      if (!state.requestWizard.type) throw new Error('กรุณาเลือกประเภทคำร้อง');
-      state.requestWizard.step = 2;
-      renderRequestModal();
-      return;
-    }
-    if (state.requestWizard.step === 2) {
-      state.requestWizard.payload = collectRequestFormData();
-      state.requestWizard.step = 3;
-      renderRequestModal();
-      return;
-    }
-    if (state.requestWizard.step === 3) {
-      const signature = state.auth?.user?.name || '';
-      const signatureImage = readSignaturePad('ownerSignaturePad');
-      const accepted = document.getElementById('ownerSignatureConfirm').checked;
-      if (!signature) throw new Error('ไม่พบชื่อผู้ยื่นคำร้องในบัญชีผู้ใช้');
-      if (!signatureImage) throw new Error('กรุณาเซ็นในช่องลายเซ็นอิเล็กทรอนิกส์');
-      if (!accepted) throw new Error('กรุณายืนยันการเซ็นอิเล็กทรอนิกส์');
-      state.requestWizard.submitting = true;
-      renderRequestModal();
-      await api('createRequest', {
-        ...state.requestWizard.payload,
-        requestType: state.requestWizard.type,
-        ownerSignature: signature,
-        ownerSignatureImage: signatureImage
-      });
-      await loadDashboard();
-      state.requestWizard.step = 4;
-      state.requestWizard.submitting = false;
-      renderRequestModal();
-      toast('ยื่นคำร้องแล้ว และส่งอีเมลแจ้งผู้เซ็นลำดับถัดไป');
-      return;
-    }
-    closeRequestModal();
-  } catch (error) {
-    state.requestWizard.submitting = false;
-    renderRequestModal();
-    toast(error.message, true);
-  }
-}
-
-function renderRequestModal() {
-  const step = state.requestWizard.step;
-  elements.requestStepText.textContent = `ขั้นตอนที่ ${Math.min(step, 4)}/4`;
-  elements.requestSteps.innerHTML = [1, 2, 3, 4].map(number => `
-    <span class="${number < step ? 'done' : ''} ${number === step ? 'active' : ''}">${number < step ? '✓' : number}</span>
-  `).join('');
-
-  if (step === 1) {
-    elements.requestModalBody.innerHTML = requestTypeStepMarkup();
-    elements.requestBackButton.textContent = 'ยกเลิก';
-    elements.requestNextButton.textContent = 'ถัดไป';
-  }
-  if (step === 2) {
-    elements.requestModalBody.innerHTML = requestFormStepMarkup();
-    elements.requestBackButton.textContent = 'ย้อนกลับ';
-    elements.requestNextButton.textContent = 'ถัดไป';
-    updateRequestCurrentBranch();
-  }
-  if (step === 3) {
-    elements.requestModalBody.innerHTML = requestSignatureStepMarkup();
-    elements.requestBackButton.textContent = 'ย้อนกลับ';
-    elements.requestNextButton.textContent = state.requestWizard.submitting ? 'กำลังส่งคำร้อง...' : 'ส่งคำร้องและเซ็น';
-    requestAnimationFrame(() => prepareSignaturePads(elements.requestModalBody));
-  }
-  if (step === 4) {
-    elements.requestModalBody.innerHTML = `
-      <div class="request-success">
-        <strong>ส่งคำร้องเรียบร้อย</strong>
-        <span>ระบบบันทึกลายเซ็นของผู้ยื่นคำร้องแล้ว และแจ้งผู้เซ็นลำดับถัดไปทางอีเมล</span>
-      </div>
-    `;
-    elements.requestBackButton.textContent = 'ปิด';
-    elements.requestNextButton.textContent = 'เสร็จสิ้น';
-  }
-  elements.requestNextButton.disabled = state.requestWizard.submitting;
-}
-
-function requestTypeStepMarkup() {
-  const ordered = ['add_university_advisor', 'add_school_advisor', 'withdraw_advisor', 'project_name', 'project_branch', 'other'];
-  return `
-    <h3>เลือกประเภทคำร้องที่ต้องการยื่น</h3>
-    <div class="request-warning">
-      ขณะนี้ปิดรับคำร้องเพิ่ม/ถอดถอนอาจารย์ที่ปรึกษา คำร้องเปลี่ยนชื่อ เปลี่ยนสาขา และคำร้องอื่น ๆ ยังยื่นได้ตามปกติ
-    </div>
-    <div class="request-type-list">
-      ${ordered.map(type => {
-        const item = requestTypes[type];
-        return `
-          <button class="request-type-card ${state.requestWizard.type === type ? 'selected' : ''} ${item.disabled ? 'disabled' : ''}" type="button" data-request-type="${type}">
-            <span>${item.icon}</span>
-            <strong>${escapeHtml(item.label)}</strong>
-            <small>${escapeHtml(item.description)}</small>
-          </button>
-        `;
-      }).join('')}
-    </div>
-  `;
-}
-
-function requestFormStepMarkup() {
-  const type = state.requestWizard.type;
-  const payload = state.requestWizard.payload || {};
-  const user = state.auth?.user || {};
-  const projects = state.dashboard?.projects || [];
-  const selectedProjectId = payload.projectId || projects[0]?.projectId || '';
-  return `
-    <div class="request-selected-type">
-      <span>${requestTypes[type]?.icon || '📝'}</span>
-      <strong>${escapeHtml(requestTypeLabel(type))}</strong>
-    </div>
-    <label class="full-field">
-      โครงงาน
-      <select id="requestProjectId" required>
-        ${projects.map(project => `
-          <option value="${escapeAttribute(project.projectId)}" ${project.projectId === selectedProjectId ? 'selected' : ''}>
-            ${escapeHtml(project.projectId)} — ${escapeHtml(project.title || project.projectId)}
-          </option>
-        `).join('')}
-      </select>
-    </label>
-    <div class="request-owner-grid">
-      <strong>ข้อมูลผู้ยื่นคำร้อง (ดึงจากบัญชีผู้ใช้)</strong>
-      ${requestOwnerReadonlyField('ชื่อ-นามสกุล', user.name || '-')}
-      ${requestOwnerReadonlyField('รหัสนักเรียน', user.studentId || user.userId || '-')}
-      ${requestOwnerReadonlyField('เบอร์ติดต่อ', user.phone || 'ยังไม่มีข้อมูลในชีต')}
-    </div>
-    ${requestDynamicFieldsMarkup(type, payload, selectedProjectId)}
-  `;
-}
-
-function requestOwnerReadonlyField(label, value) {
-  return `
-    <div class="owner-readonly-field">
-      <span>${escapeHtml(label)}</span>
-      <strong>${escapeHtml(value || '-')}</strong>
-    </div>
-  `;
-}
-
-function requestDynamicFieldsMarkup(type, payload, projectId) {
-  const project = (state.dashboard?.projects || []).find(item => item.projectId === projectId) || {};
-  if (type === 'project_name') {
-    return `
-      <label class="full-field">ชื่อโครงงานใหม่ (ภาษาไทย)
-        <input id="requestNewTitleTh" value="${escapeAttribute(payload.newTitleTh || '')}" placeholder="ชื่อโครงงานภาษาไทย">
-      </label>
-      <label class="full-field">ชื่อโครงงานใหม่ (ภาษาอังกฤษ)
-        <input id="requestNewTitleEn" value="${escapeAttribute(payload.newTitleEn || '')}" placeholder="Project Name in English">
-      </label>
-      <label class="full-field">เหตุผล *
-        <textarea id="requestReason" rows="4" placeholder="ระบุเหตุผลในการขอเปลี่ยนชื่อ..." required>${escapeHtml(payload.reason || '')}</textarea>
-      </label>
-    `;
-  }
-  if (type === 'project_branch') {
-    return `
-      <label class="full-field">สาขาปัจจุบัน (ดึงจากข้อมูลโครงงาน)
-        <input id="requestCurrentBranch" value="${escapeAttribute(project.school || '')}" readonly>
-      </label>
-      <label class="full-field">สาขาใหม่ *
-        <input id="requestNewBranch" value="${escapeAttribute(payload.newBranch || '')}" placeholder="สาขาวิชาที่ต้องการเปลี่ยน" required>
-      </label>
-      <label class="full-field">เหตุผล *
-        <textarea id="requestReason" rows="4" placeholder="ระบุเหตุผลในการขอเปลี่ยนสาขา..." required>${escapeHtml(payload.reason || '')}</textarea>
-      </label>
-    `;
-  }
-  return `
-    <label class="full-field">หัวข้อคำร้อง *
-      <input id="requestOtherSubject" value="${escapeAttribute(payload.otherSubject || '')}" placeholder="ระบุหัวข้อคำร้อง" required>
-    </label>
-    <label class="full-field">รายละเอียดคำร้อง *
-      <textarea id="requestOtherDetail" rows="5" placeholder="อธิบายรายละเอียดคำร้องและเหตุผล..." required>${escapeHtml(payload.otherDetail || '')}</textarea>
-    </label>
-  `;
-}
-
-function requestSignatureStepMarkup() {
-  const user = state.auth?.user || {};
-  return `
-    <div class="signature-panel">
-      <h3>เซ็นอิเล็กทรอนิกส์โดยผู้ยื่นคำร้อง</h3>
-      <p>เมื่อเซ็นแล้ว ระบบจะส่งอีเมลแจ้งผู้เซ็นลำดับถัดไป และแสดงคำร้องในเมนูคำร้องทั่วไป</p>
-      <div class="signature-flow">
-        <span>ผู้ยื่น</span><span>เพื่อน</span><span>อาจารย์หลัก</span><span>อาจารย์ร่วม</span><span>อาจารย์โรงเรียน</span><span>admin</span>
-      </div>
-      ${requestSignatureDocumentMarkup()}
-      <div class="signature-auto-name">
-        <span>ลายเซ็นผู้ยื่นคำร้อง</span>
-        <strong>${escapeHtml(user.name || '-')}</strong>
-        <small>ระบบดึงชื่อจากบัญชีที่เข้าสู่ระบบ ไม่ต้องพิมพ์ชื่อซ้ำ</small>
-      </div>
-      <div class="signature-pad-card">
-        <div>
-          <strong>ช่องเซ็นอิเล็กทรอนิกส์</strong>
-          <span>ใช้เมาส์ ปากกา หรือแตะหน้าจอเพื่อเซ็นในกรอบนี้</span>
-        </div>
-        <canvas id="ownerSignaturePad" class="signature-canvas" data-signature-pad width="640" height="190" aria-label="ช่องเซ็นอิเล็กทรอนิกส์"></canvas>
-        <button class="mini-button link" type="button" data-signature-clear="#ownerSignaturePad">ล้างลายเซ็น</button>
-      </div>
-      <label class="check-line">
-        <input id="ownerSignatureConfirm" type="checkbox">
-        <span>ข้าพเจ้าขอยืนยันว่าข้อมูลในคำร้องนี้ถูกต้อง และยอมรับการใช้ลายเซ็นอิเล็กทรอนิกส์</span>
-      </label>
-    </div>
-  `;
-}
-
-function requestSignatureDocumentMarkup() {
-  const user = state.auth?.user || {};
-  const payload = state.requestWizard.payload || {};
-  const project = currentRequestProject(payload.projectId);
-  const ownerId = user.studentId || user.userId || '-';
-  return `
-    <section class="request-document" aria-label="เอกสารคำร้อง">
-      <div class="request-document-title">
-        <span>เอกสารคำร้อง</span>
-        <strong>${escapeHtml(requestTypeLabel(state.requestWizard.type))}</strong>
-      </div>
-      <div class="request-document-grid">
-        <div>
-          <small>เจ้าของเรื่อง</small>
-          <strong>${escapeHtml(user.name || '-')}</strong>
-          <span>${escapeHtml(ownerId)}${user.phone ? ` · ${escapeHtml(user.phone)}` : ''}</span>
-        </div>
-        <div>
-          <small>โครงงาน</small>
-          <strong>${escapeHtml(project.projectId || payload.projectId || '-')}</strong>
-          <span>${escapeHtml(project.title || '-')}</span>
-        </div>
-      </div>
-      <p>${escapeHtml(requestDocumentDetailText(state.requestWizard.type, payload, project))}</p>
-      <div class="signature-stamp">
-        <small>ลงชื่อผู้ยื่นคำร้อง</small>
-        <strong>${escapeHtml(user.name || '-')}</strong>
-        <span>ระบบใช้ชื่อจากบัญชีที่เข้าสู่ระบบเป็นลายเซ็นอิเล็กทรอนิกส์</span>
-      </div>
-    </section>
-  `;
-}
-
-function collectRequestFormData() {
-  const type = state.requestWizard.type;
-  const user = state.auth?.user || {};
-  const payload = {
-    projectId: document.getElementById('requestProjectId').value,
-    requesterName: user.name || '',
-    requesterStudentId: user.studentId || user.userId || '',
-    phone: user.phone || ''
-  };
-  if (!payload.projectId) {
-    throw new Error('กรุณาเลือกโครงงาน');
-  }
-  if (!payload.requesterName) {
-    throw new Error('ไม่พบชื่อผู้ยื่นคำร้องในบัญชีผู้ใช้');
-  }
-  if (type === 'project_name') {
-    payload.newTitleTh = document.getElementById('requestNewTitleTh').value.trim();
-    payload.newTitleEn = document.getElementById('requestNewTitleEn').value.trim();
-    payload.reason = document.getElementById('requestReason').value.trim();
-    if (!payload.newTitleTh && !payload.newTitleEn) throw new Error('กรุณากรอกชื่อโครงงานใหม่');
-    if (!payload.reason) throw new Error('กรุณาระบุเหตุผล');
-  } else if (type === 'project_branch') {
-    payload.newBranch = document.getElementById('requestNewBranch').value.trim();
-    payload.reason = document.getElementById('requestReason').value.trim();
-    if (!payload.newBranch) throw new Error('กรุณากรอกสาขาใหม่');
-    if (!payload.reason) throw new Error('กรุณาระบุเหตุผล');
-  } else {
-    payload.otherSubject = document.getElementById('requestOtherSubject').value.trim();
-    payload.otherDetail = document.getElementById('requestOtherDetail').value.trim();
-    if (!payload.otherSubject || !payload.otherDetail) throw new Error('กรุณากรอกหัวข้อและรายละเอียดคำร้อง');
-  }
-  return payload;
-}
-
-function updateRequestCurrentBranch() {
-  const branchInput = document.getElementById('requestCurrentBranch');
-  const projectSelect = document.getElementById('requestProjectId');
-  if (!branchInput || !projectSelect) return;
-  const project = (state.dashboard?.projects || []).find(item => item.projectId === projectSelect.value);
-  branchInput.value = project?.school || '';
-}
-
-function prepareSignaturePads(root = document) {
-  root.querySelectorAll('[data-signature-pad]').forEach(canvas => setupSignaturePad(canvas));
-  root.querySelectorAll('[data-signature-clear]').forEach(button => {
-    if (button.dataset.bound === 'true') return;
-    button.dataset.bound = 'true';
-    button.addEventListener('click', () => {
-      const canvas = root.querySelector(button.dataset.signatureClear) || document.querySelector(button.dataset.signatureClear);
-      canvas?.signaturePad?.clear();
-    });
-  });
-}
-
-function setupSignaturePad(canvas) {
-  if (!canvas || canvas.signaturePad) return;
-  const context = canvas.getContext('2d');
-  let drawing = false;
-  let hasInk = false;
-
-  const paintBackground = () => {
-    context.save();
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.restore();
-  };
-
-  const resetStyle = () => {
-    context.lineWidth = 3;
-    context.lineCap = 'round';
-    context.lineJoin = 'round';
-    context.strokeStyle = '#0f172a';
-  };
-
-  paintBackground();
-  resetStyle();
-
-  const pointFromEvent = event => {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((event.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((event.clientY - rect.top) / rect.height) * canvas.height
-    };
-  };
-
-  const start = event => {
-    event.preventDefault();
-    drawing = true;
-    hasInk = true;
-    const point = pointFromEvent(event);
-    context.beginPath();
-    context.moveTo(point.x, point.y);
-  };
-
-  const move = event => {
-    if (!drawing) return;
-    event.preventDefault();
-    const point = pointFromEvent(event);
-    context.lineTo(point.x, point.y);
-    context.stroke();
-  };
-
-  const end = event => {
-    if (!drawing) return;
-    event.preventDefault();
-    drawing = false;
-  };
-
-  canvas.addEventListener('pointerdown', start);
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointerleave', end);
-  canvas.signaturePad = {
-    clear() {
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      paintBackground();
-      resetStyle();
-      hasInk = false;
-    },
-    dataUrl() {
-      return hasInk ? canvas.toDataURL('image/png') : '';
-    }
-  };
-}
-
-function readSignaturePad(id) {
-  const canvas = typeof id === 'string' ? document.getElementById(id) : id;
-  return canvas?.signaturePad?.dataUrl() || '';
-}
-
-function openSignatureCapture(title) {
-  return new Promise(resolve => {
-    const modal = document.createElement('div');
-    modal.className = 'signature-capture-modal';
-    modal.innerHTML = `
-      <section class="signature-capture-card glass-card">
-        <header>
-          <div>
-            <span class="eyebrow">Signature</span>
-            <h2>${escapeHtml(title)}</h2>
-            <p>เซ็นในกรอบด้านล่างเพื่อยืนยันคำร้องแบบอิเล็กทรอนิกส์</p>
-          </div>
-          <button class="icon-button" type="button" data-signature-cancel aria-label="ปิด">×</button>
-        </header>
-        <canvas id="signerSignaturePad" class="signature-canvas" data-signature-pad width="640" height="190" aria-label="ช่องเซ็นอิเล็กทรอนิกส์"></canvas>
-        <div class="signature-capture-actions">
-          <button class="secondary-button" type="button" data-signature-clear="#signerSignaturePad">ล้างลายเซ็น</button>
-          <button class="primary-button" type="button" data-signature-confirm>ยืนยันลายเซ็น</button>
-        </div>
-      </section>
-    `;
-    document.body.appendChild(modal);
-    prepareSignaturePads(modal);
-
-    const close = value => {
-      modal.remove();
-      resolve(value);
-    };
-
-    modal.addEventListener('click', event => {
-      if (event.target === modal || event.target.closest('[data-signature-cancel]')) {
-        close('');
-        return;
-      }
-      if (event.target.closest('[data-signature-confirm]')) {
-        const signatureImage = readSignaturePad(modal.querySelector('#signerSignaturePad'));
-        if (!signatureImage) {
-          toast('กรุณาเซ็นในช่องลายเซ็นก่อนยืนยัน', true);
-          return;
-        }
-        close(signatureImage);
-      }
-    });
-  });
-}
-
-async function signRequest(requestId) {
-  const signature = state.auth?.user?.name || '';
-  if (!signature) {
-    toast('ไม่พบชื่อผู้เซ็นในบัญชีผู้ใช้', true);
-    return;
-  }
-  const signatureImage = await openSignatureCapture(`เซ็นโดย ${signature}`);
-  if (!signatureImage) return;
-  try {
-    await api('signRequest', { requestId, signature, signatureImage });
-    toast('เซ็นคำร้องเรียบร้อย และแจ้งผู้เซ็นลำดับถัดไปแล้ว');
-    await loadDashboard();
-  } catch (error) {
-    toast(error.message, true);
-  }
 }
 
 function renderSubmitOptions(projects) {
@@ -2610,7 +1855,7 @@ function toast(message, error = false) {
 function getSubtitle(role) {
   if (role === 'student') return 'ส่งงานใหม่ ติดตามผลตรวจ และดูข้อเสนอแนะจากอาจารย์';
   if (role === 'admin') return 'จัดการผู้ใช้งาน โครงงาน และภาพรวมการส่งงานทั้งหมด';
-  if (['co_advisor', 'school_advisor'].includes(role)) return 'ติดตามสถานะการส่งงานและเซ็นคำร้องตามลำดับที่ได้รับมอบหมาย';
+  if (['co_advisor', 'school_advisor'].includes(role)) return 'ติดตามสถานะและดูไฟล์งานของโครงงานที่ได้รับมอบหมาย';
   return 'ตรวจงาน อนุมัติ ส่งแก้ไข และแจ้งเตือนนักเรียนผ่านอีเมล';
 }
 
@@ -2702,15 +1947,6 @@ async function demoApi(action, payload) {
     if (!user || user.password !== payload.password) throw new Error('บัญชีผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     const { password, ...safeUser } = user;
     return { token: `demo-${safeUser.userId}-${Date.now()}`, user: safeUser };
-  }
-
-  if (action === 'googleLogin') {
-    const email = String(payload.email || '').trim().toLowerCase();
-    const user = store.users.find(item => String(item.email || '').trim().toLowerCase() === email);
-    if (!user) throw new Error('อีเมล Gmail นี้ยังไม่มีสิทธิ์ในระบบ');
-    const { password, ...safeUser } = user;
-    safeUser.mustChangePassword = false;
-    return { token: `demo-google-${safeUser.userId}-${Date.now()}`, user: safeUser };
   }
 
   if (!state.auth) throw new Error('กรุณาเข้าสู่ระบบ');
@@ -2805,7 +2041,7 @@ async function demoApi(action, payload) {
     project.deadlines = { ...(project.deadlines || {}), [payload.processId]: payload.dueDate };
     if (payload.processId === 'final_report') project.dueDate = payload.dueDate;
     setDemoStore(store);
-    return { projectId: payload.projectId, processId: payload.processId, dueDate: payload.dueDate };
+    return { projectId: payload.projectId, processId: payload.processId, dueDate: payload.dueDate, calendarCreated: true };
   }
 
   if (action === 'installDeadlineAutomation') {

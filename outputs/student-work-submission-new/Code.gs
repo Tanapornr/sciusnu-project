@@ -2,7 +2,6 @@ var SETTINGS = {
   spreadsheetId: PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID') || '14Zs2kyIE8B3DpwvX78l8_IHqtQVYdWP6AZCaS_F0XRc',
   driveFolderId: PropertiesService.getScriptProperties().getProperty('DRIVE_FOLDER_ID') || '1a2663IC5L_fkFE28AkUojDPVca8ITi8W',
   adminEmail: PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || 'admin@example.com',
-  googleClientId: PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || '',
   webUrl: PropertiesService.getScriptProperties().getProperty('WEB_URL') || 'https://sciusnu-project.vercel.app',
   prefix: 'NEW_',
   appName: 'ProjectFlow'
@@ -44,10 +43,6 @@ var SHEETS = {
   deadlineNotifications: {
     name: 'DeadlineNotifications',
     headers: ['notificationId', 'projectId', 'processId', 'daysBefore', 'dueDate', 'recipients', 'sentAt']
-  },
-  requests: {
-    name: 'Requests',
-    headers: ['requestId', 'projectId', 'requesterId', 'requesterName', 'requestType', 'typeText', 'status', 'payload', 'signatures', 'currentSignerId', 'currentSignerName', 'currentSignerRole', 'createdAt', 'updatedAt', 'completedAt', 'pdfUrl', 'pdfFileId']
   },
   audit: {
     name: 'AuditLog',
@@ -96,22 +91,6 @@ function doPost(e) {
   }
 }
 
-function authorizeProjectFlow_() {
-  ensureSheets_();
-  DriveApp.getFolderById(SETTINGS.driveFolderId).getName();
-  var authDoc = DocumentApp.create('ProjectFlow authorization check');
-  authDoc.getBody().appendParagraph('Authorization check for PDF generation');
-  authDoc.saveAndClose();
-  DriveApp.getFileById(authDoc.getId()).setTrashed(true);
-  MailApp.getRemainingDailyQuota();
-  return {
-    ok: true,
-    app: SETTINGS.appName,
-    spreadsheetId: SETTINGS.spreadsheetId,
-    driveFolderId: SETTINGS.driveFolderId
-  };
-}
-
 function route_(request) {
   var action = request.action;
   var payload = request.payload || {};
@@ -155,50 +134,6 @@ function login_(payload) {
     token: createToken_(user),
     user: safeUser_(user)
   };
-}
-
-function googleLogin_(payload) {
-  var googleUser = verifyGoogleToken_(payload.credential);
-  var email = String(googleUser.email || '').trim().toLowerCase();
-  if (!email) throw new Error('ไม่พบอีเมลจากบัญชี Google');
-
-  var user = findUser_(email);
-  if (!user || !isActive_(user)) {
-    throw new Error('อีเมล Gmail นี้ยังไม่มีสิทธิ์ในระบบ กรุณาติดต่อผู้ดูแลระบบ');
-  }
-
-  var safeUser = safeUser_(user);
-  safeUser.mustChangePassword = false;
-  safeUser.authProvider = 'google';
-  audit_(user.userId, 'googleLogin', email);
-  return {
-    token: createToken_(user),
-    user: safeUser
-  };
-}
-
-function verifyGoogleToken_(credential) {
-  var idToken = String(credential || '').trim();
-  if (!idToken) throw new Error('ไม่พบ token จาก Google');
-  if (!SETTINGS.googleClientId) {
-    throw new Error('ยังไม่ได้ตั้งค่า GOOGLE_CLIENT_ID ใน Apps Script');
-  }
-
-  var response = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), {
-    muteHttpExceptions: true
-  });
-  if (response.getResponseCode() !== 200) {
-    throw new Error('ไม่สามารถยืนยันตัวตนกับ Google ได้');
-  }
-
-  var profile = JSON.parse(response.getContentText());
-  if (String(profile.aud || '') !== SETTINGS.googleClientId) {
-    throw new Error('Google Client ID ไม่ตรงกับระบบนี้');
-  }
-  if (String(profile.email_verified || '') !== 'true') {
-    throw new Error('อีเมล Google ยังไม่ได้รับการยืนยัน');
-  }
-  return profile;
 }
 
 function changePassword_(user, payload) {
@@ -407,159 +342,6 @@ function reviewSubmission_(user, payload) {
   return { submissionId: submission.submissionId, status: status };
 }
 
-function createRequest_(user, payload) {
-  if (user.role !== 'student') throw new Error('เฉพาะนักเรียนเท่านั้นที่ยื่นคำร้องได้');
-
-  var requestType = String(payload.requestType || '').trim();
-  if (['project_name', 'project_branch', 'other'].indexOf(requestType) === -1) {
-    throw new Error('กรุณาเลือกประเภทคำร้องที่เปิดใช้งาน');
-  }
-
-  var ownerSignature = String(user.name || payload.ownerSignature || '').trim();
-  var ownerSignatureImage = String(payload.ownerSignatureImage || '').trim();
-  if (!ownerSignature) {
-    throw new Error('ไม่พบชื่อผู้ยื่นคำร้องในบัญชีผู้ใช้');
-  }
-  if (!ownerSignatureImage) {
-    throw new Error('กรุณาเซ็นในช่องลายเซ็นอิเล็กทรอนิกส์');
-  }
-
-  var projects = readRows_(SHEETS.projects);
-  var project = projects.filter(function (item) { return item.projectId === payload.projectId; })[0];
-  if (!project) throw new Error('ไม่พบโครงงาน');
-
-  var studentKey = String(user.studentId || user.userId || '');
-  if (split_(project.studentIds).indexOf(studentKey) === -1) {
-    throw new Error('บัญชีนี้ไม่ได้อยู่ในโครงงานที่เลือก');
-  }
-
-  validateRequestPayload_(requestType, payload, project);
-
-  var now = new Date().toISOString();
-  var users = readRows_(SHEETS.users);
-  var signatures = buildRequestSigners_(project, user, users, now, ownerSignature, ownerSignatureImage);
-  var nextSigner = nextUnsignedSigner_(signatures);
-  var requestPayload = {
-    requesterName: user.name || '',
-    requesterEmail: user.email || '',
-    requesterStudentId: studentKey,
-    prefix: '',
-    classLevel: '',
-    phone: user.phone || payload.phone || '',
-    newTitleTh: payload.newTitleTh || '',
-    newTitleEn: payload.newTitleEn || '',
-    currentBranch: project.school || '',
-    newBranch: payload.newBranch || '',
-    otherSubject: payload.otherSubject || '',
-    otherDetail: payload.otherDetail || '',
-    reason: payload.reason || ''
-  };
-  var request = {
-    requestId: 'REQ-' + Utilities.getUuid(),
-    projectId: project.projectId,
-    requesterId: studentKey,
-    requesterName: user.name,
-    requestType: requestType,
-    typeText: requestTypeText_(requestType),
-    status: nextSigner ? 'รอดำเนินการ' : 'อนุมัติแล้ว',
-    payload: JSON.stringify(requestPayload),
-    signatures: JSON.stringify(signatures),
-    currentSignerId: nextSigner ? nextSigner.userId : '',
-    currentSignerName: nextSigner ? nextSigner.name : '',
-    currentSignerRole: nextSigner ? nextSigner.role : '',
-    createdAt: now,
-    updatedAt: now,
-    completedAt: nextSigner ? '' : now
-  };
-
-  appendRow_(SHEETS.requests, request);
-  if (nextSigner) {
-    notifyRequestSigner_(request, nextSigner, project);
-  } else {
-    applyRequestEffect_(request, project);
-    var createdPdf = generateRequestPdf_(request, project, users);
-    request.pdfUrl = createdPdf.url;
-    request.pdfFileId = createdPdf.id;
-    updateRowById_(SHEETS.requests, 'requestId', request.requestId, {
-      pdfUrl: createdPdf.url,
-      pdfFileId: createdPdf.id
-    });
-    notifyRequestCompleted_(request, project, users);
-  }
-  audit_(user.userId, 'createRequest', request.requestId + ' ' + request.typeText);
-  return enrichRequest_(request, project, user, users);
-}
-
-function signRequest_(user, payload) {
-  var requestId = String(payload.requestId || '').trim();
-  var signature = String(user.name || payload.signature || '').trim();
-  var signatureImage = String(payload.signatureImage || '').trim();
-  if (!requestId) throw new Error('ไม่พบเลขคำร้อง');
-  if (!signature) throw new Error('ไม่พบชื่อผู้เซ็นในบัญชีผู้ใช้');
-  if (!signatureImage) throw new Error('กรุณาเซ็นในช่องลายเซ็นอิเล็กทรอนิกส์');
-
-  var requests = readRows_(SHEETS.requests);
-  var request = requests.filter(function (item) { return item.requestId === requestId; })[0];
-  if (!request) throw new Error('ไม่พบคำร้อง');
-  if (request.status !== 'รอดำเนินการ') throw new Error('คำร้องนี้ไม่ได้อยู่ในสถานะรอเซ็น');
-
-  var projects = readRows_(SHEETS.projects);
-  var project = projects.filter(function (item) { return item.projectId === request.projectId; })[0];
-  if (!project) throw new Error('ไม่พบโครงงานของคำร้องนี้');
-
-  var signatures = parseSignatures_(request.signatures);
-  var currentSigner = nextUnsignedSigner_(signatures);
-  if (!currentSigner) throw new Error('คำร้องนี้ไม่มีผู้รอเซ็น');
-  if (!signerMatchesUser_(currentSigner, user)) {
-    throw new Error('ยังไม่ถึงลำดับการเซ็นของบัญชีนี้');
-  }
-
-  var now = new Date().toISOString();
-  currentSigner.status = 'signed';
-  currentSigner.signedAt = now;
-  currentSigner.signature = signature;
-  currentSigner.signatureImage = signatureImage;
-  currentSigner.signedBy = user.userId;
-  currentSigner.signedName = user.name;
-
-  var nextSigner = nextUnsignedSigner_(signatures);
-  var updates = {
-    signatures: JSON.stringify(signatures),
-    updatedAt: now
-  };
-  var users = readRows_(SHEETS.users);
-
-  if (nextSigner) {
-    updates.currentSignerId = nextSigner.userId;
-    updates.currentSignerName = nextSigner.name;
-    updates.currentSignerRole = nextSigner.role;
-    notifyRequestSigner_(request, nextSigner, project);
-  } else {
-    updates.status = 'อนุมัติแล้ว';
-    updates.currentSignerId = '';
-    updates.currentSignerName = '';
-    updates.currentSignerRole = '';
-    updates.completedAt = now;
-    request.status = updates.status;
-    request.signatures = updates.signatures;
-    request.completedAt = now;
-    request.currentSignerId = '';
-    request.currentSignerName = '';
-    request.currentSignerRole = '';
-    applyRequestEffect_(request, project);
-    var pdf = generateRequestPdf_(request, project, users);
-    updates.pdfUrl = pdf.url;
-    updates.pdfFileId = pdf.id;
-    request.pdfUrl = pdf.url;
-    request.pdfFileId = pdf.id;
-    notifyRequestCompleted_(request, project, users);
-  }
-
-  updateRowById_(SHEETS.requests, 'requestId', request.requestId, updates);
-  audit_(user.userId, 'signRequest', request.requestId);
-  return { requestId: request.requestId, status: updates.status || request.status };
-}
-
 function sendReminder_(user) {
   if (['advisor', 'admin'].indexOf(user.role) === -1) {
     throw new Error('บัญชีนี้ไม่มีสิทธิ์ส่งแจ้งเตือน');
@@ -621,14 +403,18 @@ function createUser_(user, payload) {
 function createProject_(user, payload) {
   requireAdmin_(user);
   if (!payload.projectId || !payload.title) throw new Error('กรุณากรอกรหัสและชื่อโครงงาน');
+  var projectId = String(payload.projectId).trim().toUpperCase();
+  if (!/^SSC\d{1,2}-(CH|SE|FD|MMA)-\d{2,3}$/.test(projectId)) {
+    throw new Error('รหัสโครงงานต้องเป็นรูปแบบ SSC13-CH-01 (รุ่น-สาขา-ลำดับ)');
+  }
   var projects = readRows_(SHEETS.projects);
-  if (projects.some(function (project) { return project.projectId === payload.projectId; })) {
+  if (projects.some(function (project) { return String(project.projectId).toUpperCase() === projectId; })) {
     throw new Error('มีรหัสโครงงานนี้แล้ว');
   }
 
   var now = new Date().toISOString();
   appendRow_(SHEETS.projects, {
-    projectId: payload.projectId,
+    projectId: projectId,
     title: payload.title,
     studentIds: payload.studentIds || '',
     studentNames: payload.studentNames || '',
@@ -643,8 +429,8 @@ function createProject_(user, payload) {
   });
   ensureProjectExpertLinks_();
   ensureProjectProgressRows_();
-  audit_(user.userId, 'createProject', payload.projectId);
-  return { projectId: payload.projectId };
+  audit_(user.userId, 'createProject', projectId);
+  return { projectId: projectId };
 }
 
 function updateDeadline_(user, payload) {
@@ -665,7 +451,6 @@ function updateDeadline_(user, payload) {
   var existing = readRows_(SHEETS.projectProgress).filter(function (item) {
     return String(item.projectProgressId) === progressId;
   })[0] || {};
-  var calendarEventId = upsertDeadlineCalendarEvent_(project, processId, due, existing.calendarEventId || '');
   var now = new Date().toISOString();
   upsertRowById_(SHEETS.projectProgress, 'projectProgressId', progressId, {
     projectProgressId: progressId,
@@ -674,14 +459,24 @@ function updateDeadline_(user, payload) {
     status: existing.status || 'not_started',
     percent: existing.percent || 0,
     dueDate: due.toISOString(),
-    calendarEventId: calendarEventId,
+    calendarEventId: existing.calendarEventId || '',
     updatedAt: now
   });
   if (processId === 'final_report') {
     updateRowById_(SHEETS.projects, 'projectId', projectId, { dueDate: due.toISOString(), updatedAt: now });
   }
+  var calendarEventId = existing.calendarEventId || '';
+  var calendarCreated = false;
+  var calendarError = '';
+  try {
+    calendarEventId = upsertDeadlineCalendarEvent_(project, processId, due, calendarEventId);
+    updateRowById_(SHEETS.projectProgress, 'projectProgressId', progressId, { calendarEventId: calendarEventId });
+    calendarCreated = true;
+  } catch (error) {
+    calendarError = error.message || String(error);
+  }
   audit_(user.userId, 'updateDeadline', projectId + ' ' + processId + ' ' + due.toISOString());
-  return { projectId: projectId, processId: processId, dueDate: due.toISOString(), calendarEventId: calendarEventId };
+  return { projectId: projectId, processId: processId, dueDate: due.toISOString(), calendarEventId: calendarEventId, calendarCreated: calendarCreated, calendarError: calendarError };
 }
 
 function installDeadlineAutomation_(user) {
@@ -1046,7 +841,7 @@ function sanitizeFileName_(value) {
 }
 
 function sendCredentialEmail_(user) {
-  if (!user.email) return;
+  if (!isEmail_(user.email)) return;
   var body = [
     'เรียน ' + user.name,
     '',
@@ -1071,7 +866,7 @@ function notifyReviewers_(project, submission) {
   var users = readRows_(SHEETS.users);
   var reviewerIds = [project.advisorId].filter(Boolean);
   var recipients = users.filter(function (user) {
-    return (reviewerIds.indexOf(user.userId) !== -1 || reviewerIds.indexOf(user.email) !== -1) && user.email;
+    return (reviewerIds.indexOf(user.userId) !== -1 || reviewerIds.indexOf(user.email) !== -1) && isEmail_(user.email);
   });
   var subject = '[' + SETTINGS.appName + '] มีงานใหม่รอตรวจ: ' + submission.title;
   var body = [
@@ -1095,7 +890,7 @@ function notifyStudents_(project, submission, status, note, reviewer) {
   var studentIds = split_(project.studentIds);
   var recipients = users.filter(function (user) {
     var key = String(user.studentId || user.userId || '');
-    return studentIds.indexOf(key) !== -1 && user.email;
+    return studentIds.indexOf(key) !== -1 && isEmail_(user.email);
   });
   var subject = '[' + SETTINGS.appName + '] ผลการตรวจงาน: ' + status;
   var body = [
@@ -1120,7 +915,7 @@ function sendStudentReminder_(project, submission) {
   var count = 0;
   users.forEach(function (user) {
     var key = String(user.studentId || user.userId || '');
-    if (studentIds.indexOf(key) === -1 || !user.email) return;
+    if (studentIds.indexOf(key) === -1 || !isEmail_(user.email)) return;
     MailApp.sendEmail(
       user.email,
       '[' + SETTINGS.appName + '] แจ้งเตือนงานที่ต้องติดตาม',
@@ -1154,6 +949,8 @@ function runDeadlineNotifications() {
 
   readRows_(SHEETS.projectProgress).forEach(function (progress) {
     if (!progress.dueDate || ['approved', 'completed'].indexOf(String(progress.status || '')) !== -1) return;
+    var project = projectMap[String(progress.projectId)];
+    if (!project || ['เสร็จสิ้น', 'อนุมัติ', 'approved', 'completed'].indexOf(String(project.status || '').toLowerCase()) !== -1) return;
     var due = new Date(progress.dueDate);
     if (isNaN(due.getTime())) return;
     var todayKey = Utilities.formatDate(now, 'Asia/Bangkok', 'yyyy-MM-dd');
@@ -1162,8 +959,6 @@ function runDeadlineNotifications() {
     if ([7, 3].indexOf(daysBefore) === -1) return;
     var notificationId = [progress.projectId, progress.processId, daysBefore, due.toISOString()].join('|');
     if (sentIds[notificationId]) return;
-    var project = projectMap[String(progress.projectId)];
-    if (!project) return;
     var recipients = deadlineRecipients_(project, users);
     if (!recipients.length) return;
     var stage = progressStepById_(progress.processId);
@@ -1204,7 +999,7 @@ function deadlineRecipients_(project, users) {
   var advisorKeys = [project.advisorId].filter(Boolean).map(function (value) { return String(value).toLowerCase(); });
   var seen = {};
   return users.filter(function (user) {
-    if (!user.email || !isActive_(user)) return false;
+    if (!isEmail_(user.email) || !isActive_(user)) return false;
     var studentKey = String(user.studentId || user.userId || '');
     var userKeys = [user.userId, user.email].filter(Boolean).map(function (value) { return String(value).toLowerCase(); });
     var included = studentIds.indexOf(studentKey) !== -1 || userKeys.some(function (key) { return advisorKeys.indexOf(key) !== -1; });
@@ -1217,6 +1012,7 @@ function deadlineRecipients_(project, users) {
 
 function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) {
   var calendar = CalendarApp.getDefaultCalendar();
+  if (!calendar) throw new Error('ไม่พบ Google Calendar หลักของเจ้าของระบบ');
   var event = null;
   if (existingEventId) {
     try { event = CalendarApp.getEventById(existingEventId); } catch (error) { event = null; }
@@ -1225,147 +1021,24 @@ function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) 
   var title = '[' + SETTINGS.appName + '] ' + (stage.title || processId) + ' — ' + (project.projectId || '');
   var start = new Date(due.getTime() - 30 * 60000);
   var end = new Date(due.getTime());
+  var recipients = deadlineRecipients_(project, readRows_(SHEETS.users));
   if (event) {
     event.setTitle(title);
     event.setTime(start, end);
     event.setDescription(project.title || project.projectId || '');
+    var currentGuests = event.getGuestList().map(function (guest) { return String(guest.getEmail()).toLowerCase(); });
+    recipients.forEach(function (recipient) {
+      if (currentGuests.indexOf(String(recipient.email).toLowerCase()) === -1) event.addGuest(recipient.email);
+    });
     return event.getId();
   }
-  var recipients = deadlineRecipients_(project, readRows_(SHEETS.users));
-  event = calendar.createEvent(title, start, end, {
-    description: project.title || project.projectId || '',
-    guests: recipients.map(function (item) { return item.email; }).join(','),
-    sendInvites: true
-  });
+  var options = { description: project.title || project.projectId || '' };
+  if (recipients.length) {
+    options.guests = recipients.map(function (item) { return item.email; }).join(',');
+    options.sendInvites = true;
+  }
+  event = calendar.createEvent(title, start, end, options);
   return event.getId();
-}
-
-function filterRequestsForUser_(requests, user, projects, users) {
-  var projectMap = {};
-  projects.forEach(function (project) {
-    projectMap[project.projectId] = project;
-  });
-
-  return requests.map(function (request) {
-    return enrichRequest_(request, projectMap[request.projectId] || {}, user, users);
-  }).filter(function (request) {
-    if (user.role === 'admin') return true;
-    if (String(request.requesterId) === String(user.studentId || user.userId || '')) return true;
-    return request.signaturesData.some(function (signer) {
-      return signerMatchesUser_(signer, user);
-    });
-  }).sort(function (a, b) {
-    return new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0);
-  });
-}
-
-function requestStats_(requests) {
-  return {
-    total: requests.length,
-    pending: requests.filter(function (request) { return request.status === 'รอดำเนินการ'; }).length,
-    approved: requests.filter(function (request) { return request.status === 'อนุมัติแล้ว'; }).length,
-    rejected: requests.filter(function (request) { return request.status === 'ปฏิเสธแล้ว'; }).length
-  };
-}
-
-function enrichRequest_(request, project, user, users) {
-  var payload = parseJson_(request.payload, {});
-  var signatures = parseSignatures_(request.signatures);
-  var currentSigner = nextUnsignedSigner_(signatures);
-  var signedCount = signatures.filter(function (signer) { return signer.status === 'signed'; }).length;
-  request.payloadData = payload;
-  request.signaturesData = signatures;
-  request.projectTitle = project.title || request.projectId;
-  request.projectCode = project.projectId || request.projectId;
-  request.currentBranch = project.school || payload.currentBranch || '';
-  request.typeText = request.typeText || requestTypeText_(request.requestType);
-  request.currentSignerName = currentSigner ? currentSigner.name : request.currentSignerName;
-  request.currentSignerRole = currentSigner ? currentSigner.role : request.currentSignerRole;
-  request.canSign = request.status === 'รอดำเนินการ' && currentSigner && signerMatchesUser_(currentSigner, user);
-  request.progressText = signedCount + '/' + signatures.length;
-  request.nextSignerLabel = currentSigner ? currentSigner.label : '';
-  return request;
-}
-
-function validateRequestPayload_(requestType, payload, project) {
-  if (!payload.projectId) throw new Error('กรุณาเลือกโครงงาน');
-  if (requestType === 'project_name') {
-    if (!payload.newTitleTh && !payload.newTitleEn) throw new Error('กรุณากรอกชื่อโครงงานใหม่');
-    if (!payload.reason) throw new Error('กรุณาระบุเหตุผล');
-  }
-  if (requestType === 'project_branch') {
-    if (!payload.newBranch) throw new Error('กรุณากรอกสาขาใหม่');
-    if (String(payload.newBranch || '').trim() === String(project.school || '').trim()) {
-      throw new Error('สาขาใหม่ต้องไม่ซ้ำกับสาขาปัจจุบัน');
-    }
-    if (!payload.reason) throw new Error('กรุณาระบุเหตุผล');
-  }
-  if (requestType === 'other') {
-    if (!payload.otherSubject || !payload.otherDetail) throw new Error('กรุณากรอกหัวข้อและรายละเอียดคำร้อง');
-  }
-}
-
-function buildRequestSigners_(project, requester, users, now, ownerSignature, ownerSignatureImage) {
-  var signatures = [];
-  var seen = {};
-
-  function addSigner(role, label, account, fallbackName, fallbackEmail, fallbackStudentId, signed) {
-    var resolved = resolveSigner_(account, users, fallbackName, fallbackEmail, fallbackStudentId);
-    var key = signerIdentityKey_(resolved);
-    if (!key || seen[key]) return;
-    seen[key] = true;
-    signatures.push({
-      role: role,
-      label: label,
-      userId: resolved.userId || '',
-      email: resolved.email || '',
-      studentId: resolved.studentId || '',
-      name: resolved.name || fallbackName || resolved.userId || resolved.email || '',
-      status: signed ? 'signed' : 'pending',
-      signedAt: signed ? now : '',
-      signature: signed ? (ownerSignature || requester.name) : '',
-      signatureImage: signed ? (ownerSignatureImage || '') : '',
-      signedBy: signed ? requester.userId : '',
-      signedName: signed ? requester.name : ''
-    });
-  }
-
-  addSigner('owner', 'ผู้ยื่นคำร้อง', requester.userId, requester.name, requester.email, requester.studentId, true);
-
-  var requesterKey = String(requester.studentId || requester.userId || '');
-  var studentIds = split_(project.studentIds);
-  var studentNames = split_(project.studentNames);
-  studentIds.forEach(function (studentId, index) {
-    if (String(studentId) === requesterKey) return;
-    addSigner('peer', 'เพื่อนร่วมโครงงาน', studentId, studentNames[index] || studentId, '', studentId, false);
-  });
-
-  addSigner('advisor', 'อาจารย์ที่ปรึกษาหลัก', project.advisorId, advisorName_(project.advisorId, users), '', '', false);
-  addSigner('co_advisor', 'อาจารย์ที่ปรึกษาร่วม', project.coAdvisorId, advisorName_(project.coAdvisorId, users), '', '', false);
-  addSigner('school_advisor', 'อาจารย์ที่ปรึกษาโรงเรียน', project.schoolAdvisorId, advisorName_(project.schoolAdvisorId, users), '', '', false);
-
-  var admin = findAdminUser_(users);
-  addSigner('admin', 'ผู้ดูแลระบบ', admin.userId, admin.name, admin.email, '', false);
-
-  return signatures;
-}
-
-function resolveSigner_(account, users, fallbackName, fallbackEmail, fallbackStudentId) {
-  var user = findUserInList_(users, account) || findUserInList_(users, fallbackStudentId) || findUserInList_(users, fallbackEmail);
-  if (user) {
-    return {
-      userId: user.userId || '',
-      email: user.email || '',
-      studentId: user.studentId || '',
-      name: user.name || fallbackName || user.userId || user.email || ''
-    };
-  }
-  return {
-    userId: account || fallbackStudentId || fallbackEmail || fallbackName || '',
-    email: fallbackEmail || '',
-    studentId: fallbackStudentId || '',
-    name: fallbackName || account || fallbackEmail || fallbackStudentId || ''
-  };
 }
 
 function findUserInList_(users, account) {
@@ -1378,213 +1051,11 @@ function findUserInList_(users, account) {
   })[0] || null;
 }
 
-function findAdminUser_(users) {
-  return users.filter(function (user) {
-    return user.role === 'admin' && isActive_(user);
-  })[0] || {
-    userId: SETTINGS.adminEmail,
-    email: SETTINGS.adminEmail,
-    name: 'ผู้ดูแลระบบ'
-  };
-}
-
-function signerIdentityKey_(signer) {
-  return String(signer.userId || signer.email || signer.studentId || signer.name || '').trim().toLowerCase();
-}
-
-function signerMatchesUser_(signer, user) {
-  if (signer.role === 'admin' && user.role === 'admin') return true;
-  var userKeys = [user.userId, user.email, user.studentId].filter(Boolean).map(function (value) {
-    return String(value).trim().toLowerCase();
-  });
-  var signerKeys = [signer.userId, signer.email, signer.studentId].filter(Boolean).map(function (value) {
-    return String(value).trim().toLowerCase();
-  });
-  return signerKeys.some(function (key) { return userKeys.indexOf(key) !== -1; });
-}
-
-function nextUnsignedSigner_(signatures) {
-  return signatures.filter(function (signer) {
-    return signer.status !== 'signed';
-  })[0] || null;
-}
-
-function parseSignatures_(value) {
-  var signatures = parseJson_(value, []);
-  return Array.isArray(signatures) ? signatures : [];
-}
-
-function parseJson_(value, fallback) {
-  if (!value) return fallback;
-  if (typeof value !== 'string') return value;
-  try {
-    return JSON.parse(value);
-  } catch (error) {
-    return fallback;
-  }
-}
-
-function requestTypeText_(type) {
-  var map = {
-    project_name: 'เปลี่ยนชื่อโครงงาน',
-    project_branch: 'เปลี่ยนสาขาโครงงาน',
-    other: 'คำร้องอื่น ๆ'
-  };
-  return map[type] || 'คำร้องทั่วไป';
-}
-
-function applyRequestEffect_(request, project) {
-  var payload = parseJson_(request.payload, {});
-  var now = new Date().toISOString();
-  if (request.requestType === 'project_name') {
-    var newTitle = buildProjectTitle_(payload);
-    if (newTitle) {
-      updateRowById_(SHEETS.projects, 'projectId', request.projectId, {
-        title: newTitle,
-        updatedAt: now
-      });
-    }
-  }
-  if (request.requestType === 'project_branch' && payload.newBranch) {
-    updateRowById_(SHEETS.projects, 'projectId', request.projectId, {
-      school: payload.newBranch,
-      updatedAt: now
-    });
-  }
-}
-
-function buildProjectTitle_(payload) {
-  var thai = String(payload.newTitleTh || '').trim();
-  var english = String(payload.newTitleEn || '').trim();
-  if (thai && english) return thai + ' / ' + english;
-  return thai || english || '';
-}
-
-function generateRequestPdf_(request, project, users) {
-  var payload = parseJson_(request.payload, {});
-  var signatures = parseSignatures_(request.signatures);
-  var root = DriveApp.getFolderById(SETTINGS.driveFolderId);
-  var requestFolder = getOrCreateFolder_(root, 'คำร้องทั่วไป');
-  var docTitle = sanitizeFileName_(request.requestId + ' - ' + request.typeText);
-  var doc = DocumentApp.create(docTitle);
-  var body = doc.getBody();
-
-  body.appendParagraph('แบบคำร้องออนไลน์').setHeading(DocumentApp.ParagraphHeading.HEADING1);
-  body.appendParagraph(SETTINGS.appName + ' | ' + request.requestId);
-  body.appendParagraph('');
-  body.appendTable([
-    ['ประเภทคำร้อง', request.typeText || requestTypeText_(request.requestType)],
-    ['สถานะ', request.status || 'อนุมัติแล้ว'],
-    ['วันที่ยื่นคำร้อง', formatThaiDateTime_(request.createdAt)],
-    ['วันที่อนุมัติครบ', formatThaiDateTime_(request.completedAt || request.updatedAt)],
-    ['เจ้าของเรื่อง', request.requesterName || payload.requesterName || '-'],
-    ['รหัสนักเรียน', request.requesterId || payload.requesterStudentId || '-'],
-    ['เบอร์ติดต่อ', payload.phone || '-'],
-    ['รหัสโครงงาน', project.projectId || request.projectId],
-    ['ชื่อโครงงาน', project.title || request.projectId],
-    ['รายละเอียดคำร้อง', requestPdfDetail_(request, payload, project)]
-  ]);
-
-  body.appendParagraph('');
-  body.appendParagraph('ลำดับลายเซ็นอิเล็กทรอนิกส์').setHeading(DocumentApp.ParagraphHeading.HEADING2);
-  var signatureTable = body.appendTable([['ลำดับ', 'บทบาท', 'ชื่อผู้เซ็น', 'ลายเซ็น', 'วันเวลา']]);
-  signatures.forEach(function (signer, index) {
-    var row = signatureTable.appendTableRow();
-    row.appendTableCell(String(index + 1));
-    row.appendTableCell(signer.label || signer.role || '-');
-    row.appendTableCell(signer.name || '-');
-    appendSignatureToCell_(row.appendTableCell(''), signer);
-    row.appendTableCell(formatThaiDateTime_(signer.signedAt));
-  });
-  body.appendParagraph('');
-  body.appendParagraph('เอกสารนี้สร้างโดยระบบอัตโนมัติหลังผู้เกี่ยวข้องเซ็นครบทุกลำดับ');
-
-  doc.saveAndClose();
-  var docFile = DriveApp.getFileById(doc.getId());
-  var pdfBlob = docFile.getAs(MimeType.PDF).setName(docTitle + '.pdf');
-  var pdfFile = requestFolder.createFile(pdfBlob);
-  pdfFile.setDescription('Approved request PDF generated by ' + SETTINGS.appName + ' for ' + request.requestId);
-  docFile.setTrashed(true);
-
-  return {
-    id: pdfFile.getId(),
-    url: pdfFile.getUrl(),
-    name: pdfFile.getName()
-  };
-}
-
-function appendSignatureToCell_(cell, signer) {
-  var imageBlob = signatureImageBlob_(signer.signatureImage, signer.name || signer.signedName || 'signature');
-  if (imageBlob) {
-    var image = cell.appendImage(imageBlob);
-    image.setWidth(120);
-  }
-  cell.appendParagraph(signer.signature || signer.signedName || '-');
-}
-
-function signatureImageBlob_(dataUrl, name) {
-  var match = String(dataUrl || '').match(/^data:image\/png;base64,(.+)$/);
-  if (!match) return null;
-  return Utilities.newBlob(
-    Utilities.base64Decode(match[1]),
-    'image/png',
-    sanitizeFileName_((name || 'signature') + '.png')
-  );
-}
-
-function requestPdfDetail_(request, payload, project) {
-  if (request.requestType === 'project_name') {
-    return 'ขอเปลี่ยนชื่อโครงงานจาก "' + (project.title || '-') + '" เป็น "' + buildProjectTitle_(payload) + '" เหตุผล: ' + (payload.reason || '-');
-  }
-  if (request.requestType === 'project_branch') {
-    return 'ขอเปลี่ยนสาขาจาก "' + (payload.currentBranch || project.school || '-') + '" เป็น "' + (payload.newBranch || '-') + '" เหตุผล: ' + (payload.reason || '-');
-  }
-  return (payload.otherSubject || '-') + ' — ' + (payload.otherDetail || '-');
-}
-
 function formatThaiDateTime_(value) {
   if (!value) return '-';
   var date = new Date(value);
   if (isNaN(date.getTime())) return String(value);
   return Utilities.formatDate(date, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm');
-}
-
-function notifyRequestSigner_(request, signer, project) {
-  if (!signer.email) return;
-  var payload = parseJson_(request.payload, {});
-  var subject = '[' + SETTINGS.appName + '] คำร้องรอการเซ็น: ' + request.typeText;
-  var body = [
-    'เรียน ' + signer.name,
-    '',
-    'มีคำร้องออนไลน์รอการเซ็นอิเล็กทรอนิกส์',
-    'ประเภทคำร้อง: ' + request.typeText,
-    'โครงงาน: ' + (project.title || request.projectId),
-    'ผู้ยื่นคำร้อง: ' + request.requesterName,
-    'เหตุผล/รายละเอียด: ' + (payload.reason || payload.otherDetail || '-'),
-    '',
-    'กรุณาเข้าสู่ระบบเพื่อเซ็นคำร้อง:',
-    SETTINGS.webUrl
-  ].join('\n');
-  MailApp.sendEmail(signer.email, subject, body);
-}
-
-function notifyRequestCompleted_(request, project, users) {
-  var requester = findUserInList_(users, request.requesterId);
-  if (!requester || !requester.email) return;
-  MailApp.sendEmail(
-    requester.email,
-    '[' + SETTINGS.appName + '] คำร้องอนุมัติแล้ว: ' + request.typeText,
-    [
-      'เรียน ' + (requester.name || request.requesterName),
-      '',
-      'คำร้องของคุณได้รับการเซ็นครบทุกลำดับแล้ว',
-      'ประเภทคำร้อง: ' + request.typeText,
-      'โครงงาน: ' + (project.title || request.projectId),
-      request.pdfUrl ? 'ไฟล์ PDF คำร้องพร้อมลายเซ็น: ' + request.pdfUrl : '',
-      '',
-      'ระบบได้ปรับข้อมูลที่เกี่ยวข้องให้อัตโนมัติแล้ว (หากเป็นคำร้องเปลี่ยนชื่อหรือสาขาโครงงาน)'
-    ].filter(function (line) { return line !== ''; }).join('\n')
-  );
 }
 
 function enrichSubmission_(submission, projects, user, users) {
@@ -1613,7 +1084,7 @@ function canViewSubmissionFile_(user, project) {
     var studentKey = String(user.studentId || user.userId || '');
     return split_(project.studentIds).indexOf(studentKey) !== -1;
   }
-  if (user.role === 'co_advisor') {
+  if (user.role === 'advisor' || user.role === 'co_advisor') {
     return accountMatches_(user, project.coAdvisorId) || accountMatches_(user, project.advisorId);
   }
   if (user.role === 'school_advisor') {
@@ -2016,7 +1487,7 @@ function createToken_(user) {
   var body = Utilities.base64EncodeWebSafe(JSON.stringify({
     userId: user.userId,
     exp: Date.now() + 1000 * 60 * 60 * 12
-  }));
+  }), Utilities.Charset.UTF_8);
   var signature = sign_(body);
   return body + '.' + signature;
 }
@@ -2025,7 +1496,7 @@ function readToken_(token) {
   if (!token || token.indexOf('.') === -1) throw new Error('กรุณาเข้าสู่ระบบ');
   var parts = token.split('.');
   if (sign_(parts[0]) !== parts[1]) throw new Error('เซสชันไม่ถูกต้อง');
-  var data = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString());
+  var data = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString('UTF-8'));
   if (Date.now() > Number(data.exp || 0)) throw new Error('เซสชันหมดอายุ');
   return data;
 }
@@ -2072,6 +1543,10 @@ function isActive_(user) {
   return String(user.active || 'TRUE').toUpperCase() !== 'FALSE';
 }
 
+function isEmail_(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+}
+
 function toBoolean_(value) {
   return value === true || String(value || '').toUpperCase() === 'TRUE';
 }
@@ -2096,7 +1571,7 @@ function ensureSheets_() {
     var now = new Date().toISOString();
     appendRow_(SHEETS.users, {
       userId: SETTINGS.adminEmail,
-      password: 'admin123',
+      password: generatePassword_(),
       role: 'admin',
       name: 'ผู้ดูแลระบบ',
       email: SETTINGS.adminEmail,
