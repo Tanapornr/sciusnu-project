@@ -1381,6 +1381,23 @@ a {
   border-bottom: 0;
 }
 
+.project-open-button {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  background: #fff;
+  color: #163a63;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.project-open-button:hover,
+.project-open-button:focus-visible {
+  border-color: #ff6a22;
+  color: #c54b12;
+}
+
 .project-card,
 .submission-card,
 .review-card {
@@ -3670,6 +3687,36 @@ body.student-page .ambient {
   margin: 0 0 0.65rem;
   color: #27272a;
   font-size: 1rem;
+}
+
+.project-detail-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.project-detail-file strong,
+.project-detail-file small {
+  display: block;
+}
+
+.project-detail-file small {
+  margin-top: 0.2rem;
+  color: #64748b;
+}
+
+.project-detail-file a {
+  flex: none;
+  color: #163a63;
+  font-weight: 800;
+}
+
+.project-readonly-note {
+  color: #64748b;
+  font-size: 0.9rem;
 }
 
 .contact-compact-row {

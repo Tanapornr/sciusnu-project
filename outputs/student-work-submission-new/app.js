@@ -796,8 +796,7 @@ function mailtoHref(email) {
 function currentStudentProject(projectId) {
   const projects = state.dashboard?.projects || [];
   if (projectId) {
-    const found = projects.find(project => String(project.projectId || '') === String(projectId));
-    if (found) return found;
+    return projects.find(project => String(project.projectId || '') === String(projectId)) || {};
   }
   return projects[0] || {};
 }
@@ -823,19 +822,33 @@ function openProjectDetail(projectId) {
   }
   const students = projectStudentsForDashboard(project, state.dashboard?.user || state.auth?.user || {});
   const advisors = projectAdvisorsForDashboard(project);
+  const submissions = latestSubmissions(state.dashboard?.submissions || []).filter(item => item.projectId === project.projectId);
+  const role = projectRoleLabel(project);
+  const dueDate = project.progressCurrent ? project.progressCurrent.dueDate : project.dueDate;
   showContactModal({
     name: project.title || project.projectId,
     role: 'ข้อมูลโครงงาน',
     projectId: project.projectId || '',
     status: project.status || 'กำลังดำเนินการ',
     school: project.school || '',
-    dueDate: project.dueDate ? dateOnlyLabel(project.dueDate) : 'ยังไม่กำหนด',
+    dueDate: dueDate ? dateOnlyLabel(dueDate) : 'ยังไม่กำหนด',
+    hideContactActions: true,
     detailHtml: `
       <div class="contact-project-summary">
         ${contactDetailRow('รหัสโครงงาน', project.projectId || '-')}
         ${contactDetailRow('สถานะ', project.status || 'กำลังดำเนินการ')}
-        ${contactDetailRow('กำหนดส่ง', project.dueDate ? dateOnlyLabel(project.dueDate) : 'ยังไม่กำหนด')}
-        ${contactDetailRow('ประเภท/สาขา', project.type || project.category || project.school || 'โครงงานวิทยาศาสตร์')}
+        ${contactDetailRow('กำหนดส่งระยะปัจจุบัน', dueDate ? formatDate(dueDate) : 'ยังไม่กำหนด')}
+        ${contactDetailRow('บทบาทของฉัน', role)}
+      </div>
+      <div class="contact-section">
+        <h3>ไฟล์ล่าสุดของนิสิต</h3>
+        ${submissions.length ? submissions.map(item => `
+          <div class="project-detail-file">
+            <div><strong>${escapeHtml(item.workType || item.title || 'งานโครงงาน')}</strong><small>เวอร์ชัน ${escapeHtml(item.version || 1)} · ${escapeHtml(displaySubmissionStatus(item.status))} · ${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</small></div>
+            ${item.canViewFile !== false && item.fileUrl ? `<a href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์</a>` : '<span>ไม่มีสิทธิ์เปิดไฟล์</span>'}
+          </div>
+        `).join('') : '<p>ยังไม่มีไฟล์ส่งในโครงงานนี้</p>'}
+        ${role === 'อาจารย์ที่ปรึกษาร่วม' ? '<p class="project-readonly-note">ดูข้อมูลและไฟล์ได้อย่างเดียว การตรวจและอนุมัติเป็นหน้าที่ของที่ปรึกษาหลัก</p>' : ''}
       </div>
       <div class="contact-section">
         <h3>สมาชิกในกลุ่ม</h3>
@@ -883,11 +896,11 @@ function showContactModal(person, title) {
         </div>
       `}
 
-      <div class="contact-actions">
+      ${person.hideContactActions ? '' : `<div class="contact-actions">
         ${email ? `<a class="contact-action primary" href="${escapeAttribute(mailto)}">✉ ส่งอีเมล</a>` : `<button class="contact-action primary" type="button" disabled>✉ ไม่มีอีเมล</button>`}
         ${email ? `<button class="contact-action" type="button" data-copy-email="${escapeAttribute(email)}">คัดลอกอีเมล</button>` : ''}
         ${phone ? `<a class="contact-action" href="tel:${escapeAttribute(phone)}">โทรหา</a>` : ''}
-      </div>
+      </div>`}
     </section>
   `;
   document.body.appendChild(modal);
@@ -1152,15 +1165,16 @@ function renderProjects(projects) {
   const completedProjects = visibleProjects.filter(isCompleted);
   const table = list => `
     <div class="project-table-wrap"><table class="project-tracking-table">
-      <thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>ที่ปรึกษาหลัก</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th></tr></thead>
+      <thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>บทบาทของฉัน</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th><th>รายละเอียด</th></tr></thead>
       <tbody>${list.map(project => `
         <tr>
           <td><strong>${escapeHtml(project.projectId || '-')}</strong></td>
           <td><strong>${escapeHtml(project.title || project.projectId || '-')}</strong><small>${escapeHtml(project.studentNames || project.studentIds || '-')}</small></td>
-          <td>${escapeHtml(project.advisorName || project.advisorId || '-')}</td>
+          <td>${escapeHtml(projectRoleLabel(project))}</td>
           <td>${escapeHtml(project.progressCurrent?.title || (isCompleted(project) ? 'ครบทุกระยะ' : 'ยังไม่เริ่ม'))}</td>
           <td><span class="status-chip ${statusClass(project.status)}">${escapeHtml(project.status || 'กำลังดำเนินการ')}</span></td>
           <td>${project.progressCurrent?.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด'}</td>
+          <td><button class="project-open-button" type="button" data-open-project-detail="${escapeAttribute(project.projectId)}">เปิดโครงงาน</button></td>
         </tr>
       `).join('')}</tbody>
     </table></div>
@@ -1191,6 +1205,17 @@ function renderProjects(projects) {
     state.projectCohort = event.target.value;
     renderProjects(projects);
   });
+}
+
+function projectRoleLabel(project) {
+  const user = state.auth?.user || {};
+  if (user.role === 'admin') return 'ผู้ดูแลระบบ';
+  if (user.role === 'student') return 'นิสิตในกลุ่ม';
+  const keys = [user.userId, user.email].filter(Boolean).map(value => String(value).trim().toLowerCase());
+  if (keys.includes(String(project.advisorId || '').trim().toLowerCase())) return 'อาจารย์ที่ปรึกษาหลัก';
+  if (keys.includes(String(project.coAdvisorId || '').trim().toLowerCase())) return 'อาจารย์ที่ปรึกษาร่วม';
+  if (keys.includes(String(project.schoolAdvisorId || '').trim().toLowerCase())) return 'อาจารย์ที่ปรึกษาโรงเรียน';
+  return 'ผู้ติดตามโครงงาน';
 }
 
 function projectCohort(project) {
@@ -1863,7 +1888,9 @@ function deriveStats(projects, submissions, queue) {
   return {
     projects: projects.length,
     submitted: submissions.length,
-    pending: queue.length || submissions.filter(item => ['ส่งแล้ว', 'รอตรวจ'].includes(item.status)).length,
+    pending: state.auth?.user?.role === 'admin'
+      ? submissions.filter(item => ['ส่งแล้ว', 'รอตรวจ'].includes(item.status)).length
+      : queue.length,
     approved: submissions.filter(item => item.status === 'อนุมัติ').length
   };
 }
