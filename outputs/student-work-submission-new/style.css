@@ -4322,3 +4322,84 @@ textarea:focus,
   .student-shell .nav-item { min-height: 46px; text-align: center; justify-content: center; padding: 0.7rem; }
   .topbar { min-height: 0; }
 }
+
+/* SCIUS:NU palette: about 60% light neutral, 30% white surfaces, 10% orange emphasis. */
+:root {
+  --bg: #f1f1f0;
+  --paper: rgba(255,255,255,.91);
+  --ink: #262626;
+  --muted: #66686b;
+  --line: #d5d6d7;
+  --primary: #e65b16;
+  --primary-dark: #ad3d0c;
+  --primary-soft: #fff0e7;
+  --accent: #f47721;
+  --accent-soft: #fff3e9;
+  --shadow: 0 14px 36px rgba(38,38,38,.08);
+}
+body, body.student-page { background: #f1f1f0; color: var(--ink); }
+.ambient-one, .ambient-two { background: rgba(231,93,24,.06); }
+.glass-card, .student-card, .stat-card { background: #fff; border: 1px solid #e0e0df; box-shadow: var(--shadow); }
+.login-layout { background: linear-gradient(145deg,#f7f7f6,#ececeb); }
+.login-layout::before { background: linear-gradient(135deg,#f9b073,#ed7024 62%,#d84e12); box-shadow: -28px -28px 90px rgba(216,78,18,.13); }
+.login-layout::after { background: radial-gradient(circle at 45% 35%,rgba(100,100,100,.08),transparent 30rem); }
+.sat-brand { display: flex; gap: 1rem; align-items: center; max-width: min(100%, 650px); }
+.login-brand-logo { display: block; flex: none; width: 168px; height: 78px; object-fit: cover; object-position: left center; }
+.sat-brand strong { color: #d95316; }
+.sat-brand small { color: #555; }
+.sidebar-logo { display: block; flex: none; width: 86px; height: 43px; object-fit: cover; object-position: left center; }
+.brand-line, .student-shell .brand-line { display: flex; gap: .65rem; align-items: center; }
+.brand-line > div { display: block; min-width: 0; }
+.brand-line strong, .student-shell .brand-line strong { color: #b74715; font-size: 1.04rem; white-space: nowrap; }
+.brand-line span, .student-shell .brand-line span { color: #646464; font-size: .72rem; white-space: nowrap; }
+.login-hero h1, .login-card h2 { color: #292929; }
+.login-hero h1 strong, .student-greeting h1, .contact-hero span, .eyebrow, .login-options a { color: #d95316; }
+.login-hero h1 em, .login-hero p, .login-footer { color: #5f6063; }
+.orange-rule { background: #ed7024; }
+.login-lock, .student-profile-photo, .student-camera-badge, .contact-avatar { background: linear-gradient(135deg,#fa8b3b,#de5918); box-shadow: 0 12px 26px rgba(222,89,24,.18); }
+.login-card { background: rgba(255,255,255,.95); box-shadow: 0 24px 66px rgba(60,60,60,.14); }
+.login-footer { background: rgba(248,248,247,.9); border-color: #dededc; }
+.login-field input:focus, input:focus, select:focus, textarea:focus { border-color: #e65b16; box-shadow: 0 0 0 4px rgba(230,91,22,.12); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: rgba(230,91,22,.48); }
+.remember-row input { accent-color: #e65b16; }
+.primary-button, .login-card .primary-button, .student-orange-button, .contact-action.primary { background: linear-gradient(135deg,#f47721,#df5516); box-shadow: 0 10px 24px rgba(223,85,22,.2); }
+.sidebar, .student-shell .sidebar { background: #fff; border-color: #dededc; box-shadow: 7px 0 28px rgba(40,40,40,.05); }
+.student-shell .brand-line { border-color: #e0e0df; }
+.nav-item, .student-shell .nav-item { color: #4d4f52; }
+.nav-item.active, .nav-item:hover, .student-shell .nav-item.active, .student-shell .nav-item:hover { color: #a53c0f; background: #fff0e7; }
+.student-shell .sidebar .ghost-button { color: #4d4f52; background: #f3f3f2; border-color: #dededc; }
+.student-shell .workspace { background: #f1f1f0; }
+.topbar, .student-shell .topbar { background: #fff; }
+.topbar::before { background: rgba(239,111,36,.08); }
+.topbar::after { background: rgba(120,120,120,.08); }
+.stat-card::after { background: linear-gradient(90deg,#e65b16,#f49b59); }
+.student-shell .profile-pill span, .student-document-icon, .student-project-main p span, .student-mini-mail, .student-bell-button { color: #c34811; background: #fff0e7; }
+.student-mini-person.is-clickable:hover { background: #fff7f2; }
+.student-project-progress { border-color: #f4d4c1; background: #fff8f3; }
+.student-project-progress span, .student-project-progress small { color: #9b481f; }
+.student-outline-button, .student-table-button { border-color: #e65b16; color: #b74611; }
+.student-progress-meter { background: #f5dccc; }
+.student-progress-meter span, .student-calendar-date span { background: linear-gradient(90deg,#f47721,#df5516); }
+.student-bell-button b { background: #e65b16; }
+.contact-avatar { border-color: #fff0e7; }
+.contact-card { background: #fff; }
+.project-table-wrap, .student-table-wrap { border: 1px solid #c9cacc; border-radius: 14px; background: #fff; overflow-x: auto; }
+#overviewPanel .two-column { grid-template-columns: 1fr; }
+.project-tracking-table, .student-submission-table { border-collapse: separate; border-spacing: 0; }
+.project-tracking-table th, .project-tracking-table td, .student-submission-table th, .student-submission-table td { border-right: 1px solid #d7d8d9; border-bottom: 1px solid #d7d8d9; padding: .8rem .75rem; }
+.project-tracking-table th:last-child, .project-tracking-table td:last-child, .student-submission-table th:last-child, .student-submission-table td:last-child { border-right: 0; }
+.project-tracking-table tbody tr:last-child td, .student-submission-table tbody tr:last-child td { border-bottom: 0; }
+.project-tracking-table th, .student-submission-table th { background: #ececea; color: #303033; font-weight: 800; }
+.project-tracking-table tbody tr:nth-child(even), .student-submission-table tbody tr:nth-child(even) { background: #fafaf9; }
+.project-tracking-table tbody tr:hover, .student-submission-table tbody tr:hover { background: #fff4ec; }
+.project-open-button { border-color: #e65b16; color: #ae3e0d; background: #fff7f2; }
+.next-action-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; padding: 1rem 1.2rem; border: 1px solid #f1c7af; border-left: 5px solid #e65b16; border-radius: 17px; background: #fff9f5; }
+.next-action-card > div { display: grid; gap: .15rem; }
+.next-action-card span { color: #b74611; font-size: .74rem; font-weight: 900; }
+.next-action-card strong { color: #303033; font-size: 1.03rem; }
+.next-action-card small { color: #696a6c; }
+.next-action-card button { flex: none; min-height: 42px; padding: .55rem 1rem; border: 0; border-radius: 12px; color: #fff; background: #e65b16; font-weight: 800; }
+.next-action-card.is-waiting { border-color: #dbdcdd; border-left-color: #7a7c80; background: #fafafa; }
+.next-action-card.is-waiting span { color: #626469; }
+@media (max-width: 680px) { .sat-brand { gap: .65rem; } .login-brand-logo { width: 112px; height: 55px; } .sat-brand strong { font-size: 1.15rem; } .sat-brand small { font-size: .67rem; } }
+@media (max-width: 680px) { .next-action-card { align-items: stretch; flex-direction: column; } .next-action-card button { width: 100%; } }

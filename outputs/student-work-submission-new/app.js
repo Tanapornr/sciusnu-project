@@ -1,6 +1,7 @@
 const CONFIG = window.STUDENT_SUBMIT_CONFIG || {};
-const STORAGE_KEY = 'projectflow_auth_v1';
-const DEMO_KEY = 'projectflow_demo_data_v2';
+const REQUESTED_DEMO = new URLSearchParams(window.location.search).get('demo') === '1';
+const STORAGE_KEY = REQUESTED_DEMO ? 'projectflow_demo_auth_v1' : 'projectflow_auth_v1';
+const DEMO_KEY = 'projectflow_demo_data_v3';
 const DEFAULT_VIEW = document.body.dataset.defaultView || '';
 
 const roleText = {
@@ -67,7 +68,9 @@ const elements = {
 function boot() {
   enhanceLoginView();
   const demoMode = isDemoMode();
-  elements.demoNotice.textContent = demoMode ? 'โหมดทดสอบระบบ' : '';
+  elements.demoNotice.textContent = demoMode
+    ? 'โหมดสาธิต · ข้อมูลตัวอย่างในเบราว์เซอร์นี้เท่านั้น | นิสิต 68983244 / 1234 | อาจารย์ advisor@example.com / demo123 | แอดมิน admin@example.com / admin123'
+    : '';
   elements.demoNotice.classList.toggle('hidden', !demoMode);
 
   state.auth = getAuth();
@@ -88,16 +91,7 @@ function enhanceLoginView() {
   if (!hero || !loginCard || loginCard.dataset.enhanced === 'true') return;
 
   hero.innerHTML = `
-    <div class="sat-brand">
-      <span class="sat-atom" aria-hidden="true">
-        <i></i>
-        <b></b>
-      </span>
-      <div>
-        <strong>วมว.</strong>
-        <small>ศูนย์มหาวิทยาลัยนเรศวร</small>
-      </div>
-    </div>
+    <div class="sat-brand"><img class="login-brand-logo" src="logo-banner-scius.png" alt="โลโก้โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร"><div><strong>โครงการ วมว.</strong><small>ศูนย์มหาวิทยาลัยนเรศวร · SCIUS:NU</small></div></div>
     <div class="login-hero-copy">
       <h1>
         <span>ระบบสารสนเทศเพื่อติดตาม</span>
@@ -332,7 +326,7 @@ async function handleSubmitWork(event) {
     });
     elements.submitForm.reset();
     updateSelectedProjectTitle();
-    toast('ส่งงานเรียบร้อยแล้ว');
+    toast(isDemoMode() ? 'โหมดสาธิต: บันทึกการส่งงานตัวอย่างแล้ว' : 'ส่งงานเรียบร้อยแล้ว');
     await loadDashboard();
     switchView('overview');
   } catch (error) {
@@ -359,7 +353,7 @@ async function reviewSubmission(submissionId, status) {
 async function handleReminder() {
   try {
     const result = await api('sendReminder', {});
-    toast(`ส่งอีเมลเตือนแล้ว ${result.count || 0} รายการ`);
+    toast(isDemoMode() ? `โหมดสาธิต: แสดงรายการที่ต้องแจ้งเตือน ${result.count || 0} รายการ (ไม่ส่งอีเมลจริง)` : `ส่งอีเมลเตือนแล้ว ${result.count || 0} รายการ`);
   } catch (error) {
     toast(error.message, true);
   }
@@ -428,7 +422,7 @@ async function handleUpdateDeadline(event) {
       processId: elements.deadlineStage.value,
       dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
-    toast(result.calendarCreated ? 'บันทึกกำหนดส่งและสร้างกิจกรรมใน Google Calendar แล้ว' : 'บันทึกกำหนดส่งแล้ว แต่ Google Calendar ยังรออนุญาตจากเจ้าของระบบ', !result.calendarCreated);
+    toast(isDemoMode() ? 'โหมดสาธิต: บันทึกกำหนดส่งตัวอย่างแล้ว (ไม่สร้างกิจกรรมจริง)' : (result.calendarCreated ? 'บันทึกกำหนดส่งและสร้างกิจกรรมใน Google Calendar แล้ว' : 'บันทึกกำหนดส่งแล้ว แต่ Google Calendar ยังรออนุญาตจากเจ้าของระบบ'), !isDemoMode() && !result.calendarCreated);
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
@@ -438,7 +432,7 @@ async function handleUpdateDeadline(event) {
 async function handleInstallDeadlineAutomation() {
   try {
     const result = await api('installDeadlineAutomation', {});
-    toast(`เปิดระบบแจ้งเตือนอัตโนมัติแล้ว (${result.schedule || 'ทุกวัน'})`);
+    toast(isDemoMode() ? 'โหมดสาธิต: ไม่มีการตั้งเวลาแจ้งเตือนจริง' : `เปิดระบบแจ้งเตือนอัตโนมัติแล้ว (${result.schedule || 'ทุกวัน'})`);
   } catch (error) {
     toast(error.message, true);
   }
@@ -447,7 +441,7 @@ async function handleInstallDeadlineAutomation() {
 async function handleScanDeadlines() {
   try {
     const result = await api('scanDeadlinesNow', {});
-    toast(`สแกนเสร็จ ส่งอีเมล ${result.sent || 0} ฉบับ`);
+    toast(isDemoMode() ? 'โหมดสาธิต: สแกนตัวอย่างแล้ว ไม่มีการส่งอีเมลจริง' : `สแกนเสร็จ ส่งอีเมล ${result.sent || 0} ฉบับ`);
   } catch (error) {
     toast(error.message, true);
   }
@@ -552,9 +546,9 @@ function updateStudentBrand(isStudent) {
     if (subtitle) subtitle.textContent = 'ศูนย์มหาวิทยาลัยนเรศวร';
     return;
   }
-  if (mark) mark.textContent = 'PF';
-  if (title) title.textContent = 'ProjectFlow';
-  if (subtitle) subtitle.textContent = 'Student submission';
+  if (mark) mark.textContent = 'วมว.';
+  if (title) title.textContent = 'โครงการ วมว.';
+  if (subtitle) subtitle.textContent = 'SCIUS:NU';
 }
 
 function renderStats(stats) {
@@ -578,7 +572,7 @@ function renderNotificationSummary(summary) {
   const data = summary || { people: 0, deliveries: 0, sevenDays: 0, threeDays: 0, recent: [] };
   const recent = Array.isArray(data.recent) ? data.recent : [];
   elements.notificationSummary.innerHTML = `
-    <div class="section-head"><div><span class="eyebrow">Notification Agent</span><h2>สรุปการแจ้งเตือนกำหนดส่ง</h2><p>นับจากอีเมลที่ส่งและบันทึกสำเร็จในโครงงานที่คุณดูแล</p></div></div>
+    <div class="section-head"><div><span class="eyebrow">Notification Agent</span><h2>สรุปการแจ้งเตือนกำหนดส่ง</h2><p>${isDemoMode() ? 'ข้อมูลตัวอย่างสำหรับสาธิต ไม่มีการส่งอีเมลจริง' : 'นับจากอีเมลที่ส่งและบันทึกสำเร็จในโครงงานที่คุณดูแล'}</p></div></div>
     <div class="notification-metrics">
       <div><span>ผู้รับไม่ซ้ำ</span><strong>${escapeHtml(data.people || 0)}</strong><small>คน</small></div>
       <div><span>อีเมลที่ส่ง</span><strong>${escapeHtml(data.deliveries || 0)}</strong><small>ครั้ง</small></div>
@@ -613,6 +607,8 @@ function renderStudentDashboard(data) {
         <strong>ยินดีต้อนรับเข้าสู่ระบบ</strong>
       </section>
 
+      ${studentNextAction(project)}
+
       <section class="student-dashboard-grid">
         ${studentProfilePanel(user)}
         ${studentSummaryPanel(submissions)}
@@ -622,6 +618,22 @@ function renderStudentDashboard(data) {
       </section>
     </div>
   `;
+}
+
+function studentNextAction(project) {
+  if (!project?.projectId) return '';
+  const step = project.progressCurrent || {};
+  const due = step.dueDate ? `กำหนด ${formatDate(step.dueDate)}` : '';
+  if (step.status === 'revision') {
+    return '<div class="next-action-card"><div><span>สิ่งที่ควรทำต่อ</span><strong>อาจารย์ส่งงานกลับให้แก้ไข</strong><small>อ่านความคิดเห็น แล้วส่งไฟล์ฉบับใหม่</small></div><button type="button" data-switch-view="submit">ไปส่งงาน</button></div>';
+  }
+  if (['reviewing', 'submitted'].includes(step.status)) {
+    return `<div class="next-action-card is-waiting"><div><span>สถานะล่าสุด</span><strong>ส่งงานแล้ว รออาจารย์ที่ปรึกษาหลักตรวจ</strong><small>${escapeHtml(step.title || 'งานโครงงาน')}${due ? ` · ${escapeHtml(due)}` : ''}</small></div></div>`;
+  }
+  if (!step.processId) {
+    return '<div class="next-action-card is-waiting"><div><span>สถานะล่าสุด</span><strong>ครบทุกระยะแล้ว</strong><small>ติดตามผลสรุปได้จากรายการส่งงาน</small></div></div>';
+  }
+  return `<div class="next-action-card"><div><span>สิ่งที่ควรทำต่อ</span><strong>ส่ง${escapeHtml(step.title || 'งานโครงงาน')}</strong><small>${escapeHtml(due || 'ดูรายละเอียดและเตรียมไฟล์ PDF')}</small></div><button type="button" data-switch-view="submit">ไปส่งงาน</button></div>`;
 }
 
 function studentProfilePanel(user) {
@@ -1708,7 +1720,7 @@ function isPdfFile(file) {
 }
 
 function isDemoMode() {
-  return CONFIG.DEMO_MODE || !CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.includes('PASTE_');
+  return REQUESTED_DEMO || CONFIG.DEMO_MODE || !CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.includes('PASTE_');
 }
 
 function hasStoredAuth(auth) {
@@ -1956,11 +1968,14 @@ function getDemoStore() {
   if (existing) return JSON.parse(existing);
 
   const now = new Date().toISOString();
+  const dueIn = days => new Date(Date.now() + days * 86400000).toISOString();
   const data = {
     users: [
       { userId: 'admin@example.com', password: 'admin123', role: 'admin', name: 'ผู้ดูแลระบบ', email: 'admin@example.com', mustChangePassword: false },
-      { userId: '68983244', password: '1234', role: 'student', name: 'ณภัทร ใจดี', email: 'student@example.com', studentId: '68983244', school: 'โรงเรียนตัวอย่าง', phone: '0818834211', photoUrl: '', mustChangePassword: true },
-      { userId: '68983428', password: '1234', role: 'student', name: 'ปัญญ์นิรี กัลยาณพจน์พร', email: 'friend@example.com', studentId: '68983428', school: 'โรงเรียนตัวอย่าง', phone: '0891234567', photoUrl: '', mustChangePassword: true },
+      { userId: '68983244', password: '1234', role: 'student', name: 'ณภัทร ใจดี', email: 'student@example.com', studentId: '68983244', school: 'โรงเรียนตัวอย่าง', phone: '0818834211', photoUrl: '', mustChangePassword: false },
+      { userId: '68983428', password: '1234', role: 'student', name: 'ปัญญ์นิรี กัลยาณพจน์พร', email: 'friend@example.com', studentId: '68983428', school: 'โรงเรียนตัวอย่าง', phone: '0891234567', photoUrl: '', mustChangePassword: false },
+      { userId: '68980003', password: '1234', role: 'student', name: 'นิสิตตัวอย่าง สาม', email: 'sample3@example.com', studentId: '68980003', school: 'โรงเรียนตัวอย่าง', mustChangePassword: false },
+      { userId: '68980004', password: '1234', role: 'student', name: 'นิสิตตัวอย่าง สี่', email: 'sample4@example.com', studentId: '68980004', school: 'โรงเรียนตัวอย่าง', mustChangePassword: false },
       { userId: 'advisor@example.com', password: 'demo123', role: 'advisor', name: 'ดร. ปรียา เมธากุล', email: 'advisor@example.com', phone: '055123456', school: 'มหาวิทยาลัยนเรศวร', photoUrl: '' },
       { userId: 'coadvisor@example.com', password: 'demo123', role: 'co_advisor', name: 'รศ.ดร.วันดี วัฒนชัยยิ่งเจริญ', email: 'coadvisor@example.com', phone: '055654321', school: 'มหาวิทยาลัยนเรศวร', photoUrl: '' },
       { userId: 'schooladvisor@example.com', password: 'demo123', role: 'school_advisor', name: 'อาจารย์ศรวรรณ ป้อมสุข', email: 'schooladvisor@example.com', phone: '0812223333', school: 'โรงเรียนตัวอย่าง', photoUrl: '' }
@@ -1975,11 +1990,32 @@ function getDemoStore() {
         coAdvisorId: 'coadvisor@example.com',
         schoolAdvisorId: 'schooladvisor@example.com',
         school: 'MD',
-        dueDate: '2026-08-15',
+        dueDate: dueIn(30),
+        deadlines: { progress_1: dueIn(7), proposal: dueIn(15), final_report: dueIn(30) },
+        status: 'กำลังดำเนินการ'
+      },
+      {
+        projectId: 'SSC13-SE-02',
+        title: 'ระบบคัดแยกวัสดุรีไซเคิลด้วยภาพ',
+        studentIds: '68980003,68980004',
+        studentNames: 'นิสิตตัวอย่าง สาม,นิสิตตัวอย่าง สี่',
+        advisorId: 'coadvisor@example.com',
+        coAdvisorId: 'advisor@example.com',
+        school: 'SE',
+        dueDate: dueIn(35),
+        deadlines: { progress_1: dueIn(3), proposal: dueIn(18), final_report: dueIn(35) },
         status: 'กำลังดำเนินการ'
       }
     ],
-    submissions: []
+    submissions: [
+      { submissionId: 'DEMO-001', projectId: 'PF-001', stageId: 'progress_1', version: 1, studentId: '68983244', studentNames: 'ณภัทร ใจดี', title: 'รายงานความก้าวหน้าตัวอย่าง', workType: 'รายงานความก้าวหน้า', fileUrl: 'demo-project.pdf', status: 'ส่งแล้ว', createdAt: now, updatedAt: now },
+      { submissionId: 'DEMO-002', projectId: 'SSC13-SE-02', stageId: 'progress_1', version: 1, studentId: '68980003', studentNames: 'นิสิตตัวอย่าง สาม', title: 'รายงานความก้าวหน้าตัวอย่าง', workType: 'รายงานความก้าวหน้า', fileUrl: 'demo-project.pdf', status: 'อนุมัติ', createdAt: now, updatedAt: now },
+      { submissionId: 'DEMO-003', projectId: 'SSC13-SE-02', stageId: 'proposal', version: 1, studentId: '68980004', studentNames: 'นิสิตตัวอย่าง สี่', title: 'โครงร่างตัวอย่าง', workType: 'ข้อเสนอโครงงาน', fileUrl: 'demo-project.pdf', status: 'ส่งแล้ว', createdAt: now, updatedAt: now }
+    ],
+    notifications: [
+      { projectId: 'PF-001', processId: 'progress_1', daysBefore: 7, sentAt: now, recipients: ['student@example.com', 'friend@example.com'] },
+      { projectId: 'SSC13-SE-02', processId: 'progress_1', daysBefore: 3, sentAt: now, recipients: ['sample3@example.com', 'sample4@example.com'] }
+    ]
   };
   localStorage.setItem(DEMO_KEY, JSON.stringify(data));
   return data;
@@ -2045,7 +2081,7 @@ async function demoApi(action, payload) {
     const latest = stageSubmissions[0];
     if (latest && ['ส่งแล้ว', 'รอตรวจ'].includes(latest.status)) throw new Error('งานระยะนี้อยู่ระหว่างรอตรวจ จึงยังส่งซ้ำไม่ได้');
     if (!payload.fileName || !String(payload.fileName).toLowerCase().endsWith('.pdf')) throw new Error('อัปโหลดได้เฉพาะไฟล์ PDF เท่านั้น');
-    const fileUrl = `https://drive.google.com/demo/${encodeURIComponent(payload.fileName)}`;
+    const fileUrl = 'demo-project.pdf';
     store.submissions.unshift({
       submissionId: `S-${Date.now()}`,
       projectId: payload.projectId,
@@ -2282,7 +2318,20 @@ function demoDashboard(store, user) {
     projects,
     submissions,
     reviewQueue,
+    notificationSummary: demoNotificationSummary(store.notifications || [], allowedIds),
     stats: deriveStats(projects, submissions, reviewQueue)
+  };
+}
+
+function demoNotificationSummary(rows, allowedIds) {
+  const recent = rows.filter(item => allowedIds.has(item.projectId));
+  const recipients = recent.flatMap(item => item.recipients || []);
+  return {
+    people: new Set(recipients.map(email => email.toLowerCase())).size,
+    deliveries: recipients.length,
+    sevenDays: recent.filter(item => item.daysBefore === 7).reduce((sum, item) => sum + item.recipients.length, 0),
+    threeDays: recent.filter(item => item.daysBefore === 3).reduce((sum, item) => sum + item.recipients.length, 0),
+    recent
   };
 }
 
