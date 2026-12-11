@@ -492,6 +492,7 @@ function render() {
     renderNotificationSummary(data.notificationSummary);
     renderProjects(projects);
     renderSubmissions(submissions);
+    renderAdvisorOverview(user, projects, queue);
   }
   renderReviewQueue(queue);
   renderSubmitOptions(projects);
@@ -502,8 +503,10 @@ function render() {
 
 function applyStudentShell(role) {
   const isStudent = role === 'student';
+  const isAdvisor = ['advisor', 'co_advisor', 'school_advisor'].includes(role);
   elements.appView.classList.toggle('student-shell', isStudent);
   document.body.classList.toggle('student-page', isStudent);
+  document.body.classList.toggle('advisor-page', isAdvisor);
   updateStudentNavigation(isStudent);
   updateStudentBrand(isStudent);
 }
@@ -552,7 +555,11 @@ function updateStudentBrand(isStudent) {
 }
 
 function renderStats(stats) {
-  const items = [
+  const advisorView = ['advisor', 'co_advisor', 'school_advisor'].includes(state.auth?.user?.role);
+  const items = advisorView ? [
+    ['โครงงานที่ดูแล', stats.projects || 0],
+    ['งานที่รอตรวจ', stats.pending || 0]
+  ] : [
     ['โครงงาน', stats.projects || 0],
     ['ส่งแล้ว', stats.submitted || 0],
     ['รอตรวจ', stats.pending || 0],
@@ -565,6 +572,38 @@ function renderStats(stats) {
       <strong>${escapeHtml(value)}</strong>
     </div>
   `).join('');
+}
+
+function renderAdvisorOverview(user, projects, queue) {
+  if (!['advisor', 'co_advisor', 'school_advisor'].includes(user.role)) return;
+  const overview = document.getElementById('overviewPanel');
+  if (!overview) return;
+  overview.classList.add('advisor-overview');
+  let focus = document.getElementById('advisorFocus');
+  if (!focus) {
+    focus = document.createElement('section');
+    focus.id = 'advisorFocus';
+    focus.className = 'advisor-focus';
+    overview.insertBefore(focus, elements.statsGrid);
+  }
+  const count = queue.length;
+  focus.innerHTML = count ? `
+    <div><span>สิ่งที่ต้องทำ</span><strong>มีงานรอตรวจ ${escapeHtml(count)} รายการ</strong><p>เปิดไฟล์ล่าสุด แล้วเลือกอนุมัติหรือส่งกลับให้แก้ไข</p></div>
+    <button type="button" data-switch-view="review">ไปตรวจงาน</button>
+  ` : `
+    <div><span>สถานะวันนี้</span><strong>ยังไม่มีงานที่ต้องตรวจ</strong><p>ดูสถานะและไฟล์ของ ${escapeHtml(projects.length)} โครงงานที่ดูแลได้ด้านล่าง</p></div>
+  `;
+  let more = document.getElementById('advisorMore');
+  if (!more) {
+    more = document.createElement('details');
+    more.id = 'advisorMore';
+    more.className = 'advisor-more';
+    more.innerHTML = '<summary>ดูประวัติการส่งงานและการแจ้งเตือน</summary>';
+    overview.appendChild(more);
+  }
+  const submissionCard = elements.submissionList?.closest('.panel-card');
+  if (submissionCard && submissionCard.parentElement !== more) more.appendChild(submissionCard);
+  if (elements.notificationSummary?.parentElement !== more) more.appendChild(elements.notificationSummary);
 }
 
 function renderNotificationSummary(summary) {
@@ -1200,11 +1239,17 @@ function renderProjects(projects) {
   const isCompleted = project => ['เสร็จสิ้น', 'completed', 'complete'].includes(String(project.status || '').toLowerCase());
   const activeProjects = visibleProjects.filter(project => !isCompleted(project));
   const completedProjects = visibleProjects.filter(isCompleted);
+  const advisorView = ['advisor', 'co_advisor', 'school_advisor'].includes(state.auth?.user?.role);
   const table = list => `
     <div class="project-table-wrap"><table class="project-tracking-table">
-      <thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>บทบาทของฉัน</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th><th>รายละเอียด</th></tr></thead>
+      ${advisorView ? '<thead><tr><th>โครงงาน</th><th>สถานะ / กำหนดส่ง</th><th>บทบาท</th><th>รายละเอียด</th></tr></thead>' : '<thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>บทบาทของฉัน</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th><th>รายละเอียด</th></tr></thead>'}
       <tbody>${list.map(project => `
-        <tr>
+        <tr>${advisorView ? `
+          <td><strong>${escapeHtml(project.title || project.projectId || '-')}</strong><small>${escapeHtml(project.projectId || '')} · ${escapeHtml(project.studentNames || project.studentIds || '-')}</small></td>
+          <td><span class="status-chip ${statusClass(project.status)}">${escapeHtml(project.status || 'กำลังดำเนินการ')}</span><small>${project.progressCurrent?.dueDate ? `กำหนด ${escapeHtml(formatDate(project.progressCurrent.dueDate))}` : 'ยังไม่กำหนดส่ง'}</small></td>
+          <td>${escapeHtml(projectRoleLabel(project))}</td>
+          <td><button class="project-open-button" type="button" data-open-project-detail="${escapeAttribute(project.projectId)}">เปิดโครงงาน</button></td>
+        ` : `
           <td><strong>${escapeHtml(project.projectId || '-')}</strong></td>
           <td><strong>${escapeHtml(project.title || project.projectId || '-')}</strong><small>${escapeHtml(project.studentNames || project.studentIds || '-')}</small></td>
           <td>${escapeHtml(projectRoleLabel(project))}</td>
@@ -1212,7 +1257,7 @@ function renderProjects(projects) {
           <td><span class="status-chip ${statusClass(project.status)}">${escapeHtml(project.status || 'กำลังดำเนินการ')}</span></td>
           <td>${project.progressCurrent?.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด'}</td>
           <td><button class="project-open-button" type="button" data-open-project-detail="${escapeAttribute(project.projectId)}">เปิดโครงงาน</button></td>
-        </tr>
+        `}</tr>
       `).join('')}</tbody>
     </table></div>
   `;
@@ -1233,10 +1278,10 @@ function renderProjects(projects) {
       <div class="section-head"><div><span class="eyebrow">In progress</span><h3>โครงงานที่อยู่ระหว่างติดตาม</h3></div><b>${activeProjects.length}</b></div>
       ${activeProjects.length ? table(activeProjects) : emptyState('ไม่มีโครงงานที่อยู่ระหว่างติดตาม')}
     </section>
-    <section class="project-status-group">
+    ${advisorView ? (completedProjects.length ? `<details class="project-status-group advisor-completed"><summary>โครงงานที่เสร็จสมบูรณ์ (${completedProjects.length})</summary>${table(completedProjects)}</details>` : '') : `<section class="project-status-group">
       <div class="section-head"><div><span class="eyebrow">Completed</span><h3>โครงงานที่เสร็จสมบูรณ์</h3></div><b>${completedProjects.length}</b></div>
       ${completedProjects.length ? table(completedProjects) : emptyState('ยังไม่มีโครงงานที่เสร็จสมบูรณ์')}
-    </section>
+    </section>`}
   `;
   document.getElementById('projectCohortFilter')?.addEventListener('change', event => {
     state.projectCohort = event.target.value;
