@@ -191,9 +191,24 @@ function bindEvents() {
 
     const actionButton = event.target.closest('[data-review-action]');
     if (actionButton) {
-      const submissionId = actionButton.dataset.submissionId;
       const status = actionButton.dataset.reviewAction;
-      reviewSubmission(submissionId, status);
+      const card = actionButton.closest('.review-card');
+      const form = card?.querySelector('.review-decision-form');
+      if (!form) return;
+      form.hidden = false;
+      form.dataset.status = status;
+      form.querySelector('.review-decision-title').textContent = status === 'อนุมัติ' ? 'ยืนยันอนุมัติงาน' : 'ส่งงานกลับให้แก้ไข';
+      const note = form.querySelector('textarea');
+      note.required = status === 'ขอแก้ไข';
+      note.placeholder = status === 'อนุมัติ' ? 'ข้อความถึงนักเรียน (ถ้ามี)' : 'บอกนักเรียนว่าต้องแก้ไขจุดใด';
+      form.querySelector('[type="submit"]').textContent = status === 'อนุมัติ' ? 'ยืนยันอนุมัติ' : 'ยืนยันส่งแก้ไข';
+      note.focus();
+      return;
+    }
+
+    const cancelReview = event.target.closest('[data-cancel-review]');
+    if (cancelReview) {
+      cancelReview.closest('.review-decision-form').hidden = true;
       return;
     }
 
@@ -232,6 +247,12 @@ function bindEvents() {
       showPasswordModal();
       return;
     }
+  });
+  document.addEventListener('submit', event => {
+    const form = event.target.closest('.review-decision-form');
+    if (!form) return;
+    event.preventDefault();
+    reviewSubmission(form);
   });
 }
 
@@ -337,16 +358,21 @@ async function handleSubmitWork(event) {
   }
 }
 
-async function reviewSubmission(submissionId, status) {
-  const note = window.prompt(status === 'อนุมัติ' ? 'ข้อความถึงนักเรียน (ถ้ามี)' : 'ระบุสิ่งที่ต้องแก้ไข');
-  if (note === null) return;
-
+async function reviewSubmission(form) {
+  const submissionId = form.dataset.submissionId;
+  const status = form.dataset.status;
+  const note = form.querySelector('textarea').value.trim();
+  if (status === 'ขอแก้ไข' && !note) return;
+  const button = form.querySelector('[type="submit"]');
+  const label = button.textContent;
+  setBusy(button, true, 'กำลังบันทึก...');
   try {
     await api('reviewSubmission', { submissionId, status, note });
     toast(status === 'อนุมัติ' ? 'อนุมัติงานแล้ว' : 'ส่งงานกลับให้นักเรียนแก้ไขแล้ว');
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
+    setBusy(button, false, label);
   }
 }
 
@@ -588,11 +614,19 @@ function renderAdvisorOverview(user, projects, queue) {
   }
   const count = queue.length;
   focus.innerHTML = count ? `
-    <div><span>สิ่งที่ต้องทำ</span><strong>มีงานรอตรวจ ${escapeHtml(count)} รายการ</strong><p>เปิดไฟล์ล่าสุด แล้วเลือกอนุมัติหรือส่งกลับให้แก้ไข</p></div>
-    <button type="button" data-switch-view="review">ไปตรวจงาน</button>
+    <div><span>สิ่งที่ต้องทำ</span><strong>งานรอตรวจ ${escapeHtml(count)} รายการ</strong><p>เปิดไฟล์ล่าสุด แล้วตัดสินใจได้จากหน้าแรก</p></div>
   ` : `
     <div><span>สถานะวันนี้</span><strong>ยังไม่มีงานที่ต้องตรวจ</strong><p>ดูสถานะและไฟล์ของ ${escapeHtml(projects.length)} โครงงานที่ดูแลได้ด้านล่าง</p></div>
   `;
+  let homeQueue = document.getElementById('advisorHomeQueue');
+  if (!homeQueue) {
+    homeQueue = document.createElement('section');
+    homeQueue.id = 'advisorHomeQueue';
+    homeQueue.className = 'advisor-home-queue';
+    focus.after(homeQueue);
+  }
+  homeQueue.innerHTML = count ? `<div class="advisor-home-queue-head"><h2>ตรวจงานที่รออยู่</h2><span>${escapeHtml(count)} รายการ</span></div><div class="review-grid">${queue.map(reviewCardMarkup).join('')}</div>` : '';
+  homeQueue.hidden = !count;
   let more = document.getElementById('advisorMore');
   if (!more) {
     more = document.createElement('details');
@@ -1493,7 +1527,11 @@ function renderReviewQueue(queue) {
     return;
   }
 
-  elements.reviewQueue.innerHTML = queue.map(item => `
+  elements.reviewQueue.innerHTML = queue.map(reviewCardMarkup).join('');
+}
+
+function reviewCardMarkup(item) {
+  return `
     <article class="review-card">
       <div class="meta-row">
         <span class="pill ${statusClass(item.status)}">${escapeHtml(item.status)}</span>
@@ -1506,12 +1544,17 @@ function renderReviewQueue(queue) {
       <div class="review-actions">
         ${item.canViewFile !== false && item.fileUrl ? `<a class="mini-button link" href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์</a>` : ''}
         ${item.canReview !== false ? `
-          <button class="mini-button approve" data-review-action="อนุมัติ" data-submission-id="${escapeAttribute(item.submissionId)}">อนุมัติ</button>
-          <button class="mini-button revise" data-review-action="ขอแก้ไข" data-submission-id="${escapeAttribute(item.submissionId)}">ส่งแก้ไข</button>
+          <button type="button" class="mini-button approve" data-review-action="อนุมัติ">อนุมัติงาน</button>
+          <button type="button" class="mini-button revise" data-review-action="ขอแก้ไข">ส่งกลับให้แก้ไข</button>
         ` : `<span class="review-status-only">ดูสถานะได้เท่านั้น</span>`}
       </div>
+      ${item.canReview !== false ? `<form class="review-decision-form" data-submission-id="${escapeAttribute(item.submissionId)}" hidden>
+        <strong class="review-decision-title"></strong>
+        <label>ข้อความถึงนักเรียน<textarea rows="3" maxlength="1000"></textarea></label>
+        <div class="review-decision-actions"><button type="submit" class="mini-button approve"></button><button type="button" class="mini-button" data-cancel-review>ยกเลิก</button></div>
+      </form>` : ''}
     </article>
-  `).join('');
+  `;
 }
 
 function studentInfoCard(item) {

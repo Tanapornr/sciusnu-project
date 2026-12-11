@@ -4417,6 +4417,19 @@ body, button, input, select, textarea, table {
 .advisor-focus strong { display: block; margin-top: .15rem; color: #292929; font-size: 1.18rem; }
 .advisor-focus p { margin: .2rem 0 0; color: #656565; }
 .advisor-focus button { flex: none; min-height: 44px; padding: .65rem 1.1rem; border: 0; border-radius: 12px; color: #fff; background: #e65b16; font-weight: 800; }
+.advisor-home-queue { margin: 1rem 0 1.25rem; }
+.advisor-home-queue-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .7rem; }
+.advisor-home-queue-head h2 { margin: 0; font-size: 1.15rem; }
+.advisor-home-queue-head span { color: #ae4614; font-weight: 800; }
+.advisor-home-queue .review-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+.review-decision-form { margin-top: 1rem; padding: 1rem; border: 1px solid #f0c6ae; border-radius: 14px; background: #fff8f3; }
+.review-decision-form[hidden] { display: none; }
+.review-decision-form > strong { display: block; margin-bottom: .7rem; color: #392b24; }
+.review-decision-form label { display: grid; gap: .4rem; color: #555; font-weight: 700; }
+.review-decision-form textarea { width: 100%; min-height: 90px; padding: .7rem; border: 1px solid #d4d4d4; border-radius: 10px; resize: vertical; background: #fff; color: #242424; }
+.review-decision-form textarea:focus { outline: 2px solid #e65b16; outline-offset: 1px; }
+.review-decision-actions { display: flex; gap: .6rem; margin-top: .8rem; }
+.review-decision-actions button { cursor: pointer; }
 .advisor-overview .project-tracking-table { min-width: 620px; }
 .advisor-overview .project-tracking-table td:first-child { min-width: 220px; }
 .advisor-more { margin-top: 1rem; border: 1px solid #dededc; border-radius: 18px; padding: .9rem 1rem; background: #fff; }
