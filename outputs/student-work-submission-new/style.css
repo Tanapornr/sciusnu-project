@@ -16,7 +16,7 @@
   --radius-xl: 32px;
   --radius-lg: 22px;
   --radius-md: 16px;
-  font-family: "Inter", "Segoe UI", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, "Thonburi", "Noto Sans Thai", sans-serif;
 }
 
 * {
@@ -4143,7 +4143,7 @@ body.student-page .ambient {
   --radius-xl: 30px;
   --radius-lg: 24px;
   --radius-md: 17px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, "Thonburi", "Noto Sans Thai", sans-serif;
 }
 
 body,
@@ -4403,3 +4403,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .next-action-card.is-waiting span { color: #626469; }
 @media (max-width: 680px) { .sat-brand { gap: .65rem; } .login-brand-logo { width: 112px; height: 55px; } .sat-brand strong { font-size: 1.15rem; } .sat-brand small { font-size: .67rem; } }
 @media (max-width: 680px) { .next-action-card { align-items: stretch; flex-direction: column; } .next-action-card button { width: 100%; } }
+
+/* WebKit maps the system family to the native iOS typeface; other systems use their UI font. */
+body, button, input, select, textarea, table {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, "Thonburi", "Noto Sans Thai", sans-serif;
+}

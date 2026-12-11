@@ -16,6 +16,8 @@
 
 สีข้อความใช้เทาเข้มเพื่อให้คมชัด สีเขียว/เหลือง/แดงยังใช้กับความหมายของสถานะงานเท่าที่จำเป็น โดยไม่ใช้สีอย่างเดียวในการสื่อความหมาย มีข้อความสถานะกำกับเสมอ โลโก้โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวรที่ผู้ใช้ให้มาแสดงในหน้าเข้าสู่ระบบและเมนูทุกบทบาท
 
+ตัวอักษรทั้งระบบใช้ CSS system font ชุดเดียวกัน (`-apple-system`, `BlinkMacSystemFont`, `system-ui`) บน iPhone/iPad/macOS จะได้ฟอนต์ระบบตามแพลตฟอร์มของ Apple รวมถึงการเลือกอักษรไทยที่ระบบรองรับ ส่วน Windows/Android ใช้ฟอนต์ระบบของอุปกรณ์เป็นตัวสำรอง ไม่ฝังไฟล์ฟอนต์ San Francisco ลงเว็บไซต์
+
 ## 3. ทฤษฎีการสะกิด (Nudge Theory)
 
 ระบบช่วยให้ผู้ใช้สังเกตขั้นตอนถัดไปได้ง่ายขึ้นโดย **ไม่บังคับและไม่ตัดสินใจแทน**:
@@ -34,3 +36,4 @@
 - Richard H. Thaler, Nobel Prize Lecture, อธิบาย choice architecture และ nudge: https://www.nobelprize.org/uploads/2018/01/thaler-lecture.pdf
 - OECD, *Tools and Ethics for Applied Behavioural Insights*, อธิบาย nudge และการใช้โดยคำนึงถึงจริยธรรม: https://www.oecd.org/en/publications/tools-and-ethics-for-applied-behavioural-insights-the-basic-toolkit_9ea76a8f-en/full-report/component-6.html
 - Adobe, *Colour Theory Guide*, อธิบายแนวทาง 60–30–10: https://www.adobe.com/uk/creativecloud/design/discover/color-theory.html
+- Apple, *Typography* และ *Managing the fonts for your app*, อธิบายฟอนต์ระบบ SF Pro และ `system-ui` ใน WebKit: https://developer.apple.com/design/human-interface-guidelines/typography และ https://developer.apple.com/documentation/technologyoverviews/managing-the-fonts-for-your-app
