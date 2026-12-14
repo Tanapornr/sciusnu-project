@@ -850,6 +850,7 @@ function renderStudentDashboard(data) {
           <button type="button" data-switch-view="submit">ไปหน้างานที่ต้องส่ง <span aria-hidden="true">→</span></button>
         </article>
       </section>
+      ${studentHomePeople(project, user)}
     </div>
   `;
   const submitPanel = document.getElementById('submitPanel');
@@ -860,6 +861,30 @@ function renderStudentDashboard(data) {
     submitPanel.prepend(stageList);
   }
   if (stageList) stageList.innerHTML = studentSubmissionTable(submissions, project);
+}
+
+function studentHomePeople(project, user) {
+  if (!project.projectId) return '';
+  const students = projectStudentsForDashboard(project, user);
+  const advisors = projectAdvisorsForDashboard(project);
+  const currentId = String(user.studentId || user.userId || '');
+  const studentRows = students.map((student, index) => {
+    const isCurrent = currentId && String(student.studentId || student.userId || '') === currentId;
+    return studentHomePerson(student, index, 'student', isCurrent ? 'คุณ' : 'สมาชิกในกลุ่ม');
+  }).join('');
+  const advisorRows = advisors.map((advisor, index) => studentHomePerson(advisor, index, 'advisor', advisor.role || 'อาจารย์ที่ปรึกษา')).join('');
+  return `<section class="student-home-people" aria-label="คนในโครงงาน">
+    <article class="student-home-people-card"><div class="student-home-people-head"><span>สมาชิกในกลุ่ม</span><small>${escapeHtml(students.length)} คน</small></div><div class="student-home-people-list">${studentRows || '<p>ยังไม่มีข้อมูลสมาชิก</p>'}</div></article>
+    <article class="student-home-people-card"><div class="student-home-people-head"><span>อาจารย์ที่ปรึกษา</span><small>${escapeHtml(advisors.length)} คน</small></div><div class="student-home-people-list">${advisorRows || '<p>ยังไม่มีข้อมูลอาจารย์</p>'}</div></article>
+  </section>`;
+}
+
+function studentHomePerson(person, index, type, role) {
+  const name = person.name || person.studentId || person.userId || 'ยังไม่ระบุชื่อ';
+  return `<button class="student-home-person" type="button" data-open-person data-person-type="${type}" data-person-index="${index}" aria-label="ดูข้อมูล ${escapeAttribute(name)}">
+    ${avatarMarkup(person.photoUrl, name, 'student-home-avatar')}
+    <span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(role)}</small></span><span class="student-home-chevron" aria-hidden="true">›</span>
+  </button>`;
 }
 
 function renderStudentHistory(projects, submissions) {

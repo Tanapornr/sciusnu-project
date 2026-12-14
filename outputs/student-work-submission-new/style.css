@@ -4524,11 +4524,28 @@ body, button, input, select, textarea, table {
 .student-home-deadline > strong { display: block; margin: .8rem 0 .2rem; color: #292929; font-size: 1.4rem; }
 .student-home-bottom button { padding: 0; border: 0; background: none; color: #b74715; font-weight: 850; cursor: pointer; }
 .student-home-bottom button span { margin-left: .3rem; }
+.student-home-people { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; margin-top: .85rem; }
+.student-home-people-card { min-width: 0; padding: 1.25rem 1.45rem; border: 1px solid #e5e2de; border-radius: 20px; background: #fff; }
+.student-home-people-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; }
+.student-home-people-head span { color: #303030; font-size: 1rem; font-weight: 850; }
+.student-home-people-head small { color: #85817d; }
+.student-home-people-list { display: grid; gap: .25rem; }
+.student-home-people-list p { margin: .4rem 0; color: #777; }
+.student-home-person { display: flex; align-items: center; gap: .75rem; width: 100%; min-width: 0; padding: .65rem .45rem; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; }
+.student-home-person + .student-home-person { border-top: 1px solid #f0eeeb; border-radius: 0; }
+.student-home-person:hover, .student-home-person:focus-visible { background: #fff5ef; }
+.student-home-avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; overflow: hidden; border-radius: 50%; background: #fff0e7; color: #bd4c13; font-weight: 850; }
+.student-home-avatar.has-photo { background: #f2f0ed; }
+.student-home-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.student-home-person > span:nth-child(2) { display: grid; gap: .12rem; min-width: 0; }
+.student-home-person strong { overflow: hidden; color: #343434; font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
+.student-home-person small { color: #777; font-size: .75rem; }
+.student-home-chevron { margin-left: auto; color: #b7a69b; font-size: 1.35rem; }
 .student-page #studentStageList { margin-bottom: 1rem; }
 .student-page #studentStageList .student-submission-card { padding: 1.2rem; }
 .student-page #historyPanel, .student-page #settingsPanel { max-width: 1080px; width: 100%; margin: 0 auto; padding: clamp(1.25rem,3vw,2.5rem); }
 .student-page #historyPanel .panel-card, .student-page #settingsPanel .panel-card { border-radius: 20px; }
-@media (max-width: 760px) { .student-home-bottom { grid-template-columns: 1fr; } .student-home-metrics { gap: .5rem; } .student-home-metrics article { display: grid; padding: .9rem; } .student-page .student-greeting { align-items: start; } .student-home-id { display: none; } }
+@media (max-width: 760px) { .student-home-bottom, .student-home-people { grid-template-columns: 1fr; } .student-home-metrics { gap: .5rem; } .student-home-metrics article { display: grid; padding: .9rem; } .student-page .student-greeting { align-items: start; } .student-home-id { display: none; } }
 .settings-password { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid #e4e1de; }
 .settings-password p { margin: .2rem 0 0; color: #666; }
 @media (max-width: 680px) { .settings-form { grid-template-columns: 1fr; } .settings-password { align-items: start; flex-direction: column; } }
