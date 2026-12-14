@@ -70,7 +70,7 @@ function boot() {
   const demoMode = isDemoMode();
   renderModeSwitcher(demoMode);
   elements.demoNotice.textContent = demoMode
-    ? 'โหมดสาธิต · ข้อมูลตัวอย่างในเบราว์เซอร์นี้เท่านั้น | นิสิต 68983244 / 1234 | อาจารย์ advisor@example.com / demo123 | แอดมิน admin@example.com / admin123'
+    ? 'โหมดสาธิต · ข้อมูลตัวอย่างในเบราว์เซอร์นี้เท่านั้น | นักเรียน 68983244 / 1234 | อาจารย์ advisor@example.com / demo123 | แอดมิน admin@example.com / admin123'
     : '';
   elements.demoNotice.classList.toggle('hidden', !demoMode);
   if (demoMode) {
@@ -167,7 +167,7 @@ function enhanceLoginView() {
   if (accountLabel) {
     accountLabel.classList.add('login-field', 'user-field');
     accountLabel.childNodes[0].textContent = '';
-    elements.account.placeholder = 'รหัสนิสิต หรือบัญชีอาจารย์';
+    elements.account.placeholder = 'รหัสนักเรียน หรือบัญชีอาจารย์';
   }
   if (passwordLabel) {
     passwordLabel.classList.add('login-field', 'password-field');
@@ -500,7 +500,7 @@ async function handleUpdateDeadline(event) {
       processId: elements.deadlineStage.value,
       dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
-    const message = `บันทึกกำหนดส่ง ${result.updated || 0}/${result.total || 0} โครงงาน · Calendar ${result.calendarCreated || 0} รายการ · อีเมลนิสิตที่เชิญได้ ${result.calendarInvitees || 0} คน${isDemoMode() ? ' (ข้อมูลสาธิต ไม่ส่งจริง)' : ''}`;
+    const message = `บันทึกกำหนดส่ง ${result.updated || 0}/${result.total || 0} โครงงาน · Calendar ${result.calendarCreated || 0} รายการ · อีเมลนักเรียนที่เชิญได้ ${result.calendarInvitees || 0} คน${isDemoMode() ? ' (ข้อมูลสาธิต ไม่ส่งจริง)' : ''}`;
     const resultBox = document.getElementById('bulkDeadlineResult');
     if (resultBox) {
       resultBox.textContent = result.failures?.length ? `${message} · มีปัญหา ${result.failures.length} โครงงาน: ${result.failures.map(item => item.projectId).join(', ')}` : message;
@@ -897,7 +897,7 @@ function renderAdminOverview(data) {
   const summary = data.notificationSummary || {};
   const missingEmails = new Set(projects.flatMap(project => project.students || []).filter(student => !student.email).map(student => student.studentId)).size;
   target.innerHTML = `
-    <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน ${projects.length} โครงงาน</h2><p>${isDemoMode() ? 'ข้อมูลจำลอง 30 โครงงาน / 60 นิสิต สำหรับสาธิต ไม่มีการส่งอีเมลจริง' : 'ข้อมูลโครงงานและบันทึกการแจ้งเตือนจริงจาก Google Sheets'}</p></div></div>
+    <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน ${projects.length} โครงงาน</h2><p>${isDemoMode() ? 'ข้อมูลจำลอง 30 โครงงาน / 60 นักเรียน สำหรับสาธิต ไม่มีการส่งอีเมลจริง' : 'ข้อมูลโครงงานและบันทึกการแจ้งเตือนจริงจาก Google Sheets'}</p></div></div>
     <div class="admin-actions"><button type="button" data-switch-view="deadlines">กำหนดวันส่งทุกโครงงาน</button><button type="button" data-switch-view="accounts">เพิ่มบัญชี / อาจารย์</button><button type="button" data-switch-view="projects">เพิ่มโครงงาน</button></div>
     <div class="admin-metrics">
       <div><small>ส่งแจ้งเตือนแล้ว</small><strong>${escapeHtml(summary.people || 0)}</strong><span>ผู้รับไม่ซ้ำ · ${escapeHtml(summary.deliveries || 0)} อีเมล</span></div>
@@ -906,7 +906,7 @@ function renderAdminOverview(data) {
       <div><small>ยังไม่มีอีเมลในข้อมูลโครงงาน</small><strong>${missingEmails}</strong><span>ต้องเติมอีเมล NU ก่อนส่งคำเชิญ</span></div>
     </div>
     <h3>โครงงานที่รอส่งงานหรือส่งฉบับแก้ไข</h3>
-    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>รหัสโครงงาน</th><th>โครงงาน</th><th>งานที่ต้องส่ง</th><th>นิสิต</th><th>กำหนดส่ง</th></tr></thead><tbody>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>รหัสโครงงาน</th><th>โครงงาน</th><th>งานที่ต้องส่ง</th><th>นักเรียน</th><th>กำหนดส่ง</th></tr></thead><tbody>
       ${missing.map(project => `<tr><td><strong>${escapeHtml(project.projectId)}</strong></td><td>${escapeHtml(project.title || '-')}</td><td>${escapeHtml(project.progressCurrent.title || '-')}<br><small>${project.progressCurrent.status === 'revision' ? 'รอส่งฉบับแก้ไข' : 'ยังไม่ได้ส่ง'}</small></td><td>${escapeHtml((project.students || []).map(student => student.name).join(', ') || project.studentNames || '-')}</td><td>${escapeHtml(project.progressCurrent.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด')}</td></tr>`).join('') || '<tr><td colspan="5">ไม่มีโครงงานที่รอส่ง</td></tr>'}
     </tbody></table></div>
     <section class="agent-showcase"><div class="section-head"><div><span class="eyebrow">Notification Agent</span><h3>Agent ติดตามกำหนดส่งทำงานอย่างไร</h3><p>ทำงานตามกฎที่กำหนด ไม่ใช้ AI ตัดสินใจตรวจรับหรืออนุมัติงาน</p></div></div>
@@ -1298,7 +1298,7 @@ function openProjectDetail(projectId) {
         ${contactDetailRow('บทบาทของฉัน', role)}
       </div>
       <div class="contact-section">
-        <h3>ไฟล์ล่าสุดของนิสิต</h3>
+        <h3>ไฟล์ล่าสุดของนักเรียน</h3>
         ${submissions.length ? submissions.map(item => `
           <div class="project-detail-file">
             <div><strong>${escapeHtml(item.workType || item.title || 'งานโครงงาน')}</strong><small>เวอร์ชัน ${escapeHtml(item.version || 1)} · ${escapeHtml(displaySubmissionStatus(item.status))} · ${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</small></div>
@@ -1642,7 +1642,7 @@ function renderProjects(projects) {
   const advisorView = ['advisor', 'co_advisor', 'school_advisor'].includes(state.auth?.user?.role);
   const table = list => `
     <div class="project-table-wrap"><table class="project-tracking-table">
-      ${advisorView ? '<thead><tr><th>โครงงาน</th><th>สถานะ / กำหนดส่ง</th><th>บทบาท</th><th>รายละเอียด</th></tr></thead>' : '<thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>อาจารย์ที่ปรึกษา</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th><th>รายละเอียด</th></tr></thead>'}
+      ${advisorView ? '<thead><tr><th>โครงงาน</th><th>สถานะ / กำหนดส่ง</th><th>บทบาท</th><th>รายละเอียด</th></tr></thead>' : '<thead><tr><th>รหัส</th><th>โครงงาน / นักเรียน</th><th>อาจารย์ที่ปรึกษา</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th><th>รายละเอียด</th></tr></thead>'}
       <tbody>${list.map(project => `
         <tr>${advisorView ? `
           <td><strong>${escapeHtml(project.title || project.projectId || '-')}</strong><small>${escapeHtml(project.projectId || '')} · ${escapeHtml(project.studentNames || project.studentIds || '-')}</small></td>
@@ -1663,7 +1663,7 @@ function renderProjects(projects) {
   `;
   const filter = `
     <div class="project-filter-bar">
-      <label class="project-search-label">ค้นหาโครงงาน / นิสิต / อาจารย์
+      <label class="project-search-label">ค้นหาโครงงาน / นักเรียน / อาจารย์
         <input id="projectSearch" type="search" placeholder="พิมพ์ชื่อ รหัส หรืออาจารย์ที่ปรึกษา" value="${escapeAttribute(state.projectSearch)}" autocomplete="off">
       </label>
       <span>${visibleProjects.length} โครงงาน</span>
@@ -1700,7 +1700,7 @@ function isProjectCompleted(project) {
 function projectRoleLabel(project) {
   const user = state.auth?.user || {};
   if (user.role === 'admin') return 'ผู้ดูแลระบบ';
-  if (user.role === 'student') return 'นิสิตในกลุ่ม';
+  if (user.role === 'student') return 'นักเรียนในกลุ่ม';
   const keys = [user.userId, user.email].filter(Boolean).map(value => String(value).trim().toLowerCase());
   if (keys.includes(String(project.advisorId || '').trim().toLowerCase())) return 'อาจารย์ที่ปรึกษาหลัก';
   if (keys.includes(String(project.coAdvisorId || '').trim().toLowerCase())) return 'อาจารย์ที่ปรึกษาร่วม';
@@ -2484,8 +2484,8 @@ function getDemoStore() {
       { userId: 'admin@example.com', password: 'admin123', role: 'admin', name: 'ผู้ดูแลระบบ', email: 'admin@example.com', mustChangePassword: false },
       { userId: '68983244', password: '1234', role: 'student', name: 'ณภัทร ใจดี', email: 'student@example.com', studentId: '68983244', school: 'โรงเรียนตัวอย่าง', phone: '0818834211', photoUrl: '', mustChangePassword: false },
       { userId: '68983428', password: '1234', role: 'student', name: 'ปัญญ์นิรี กัลยาณพจน์พร', email: 'friend@example.com', studentId: '68983428', school: 'โรงเรียนตัวอย่าง', phone: '0891234567', photoUrl: '', mustChangePassword: false },
-      { userId: '68980003', password: '1234', role: 'student', name: 'นิสิตตัวอย่าง สาม', email: 'sample3@example.com', studentId: '68980003', school: 'โรงเรียนตัวอย่าง', mustChangePassword: false },
-      { userId: '68980004', password: '1234', role: 'student', name: 'นิสิตตัวอย่าง สี่', email: 'sample4@example.com', studentId: '68980004', school: 'โรงเรียนตัวอย่าง', mustChangePassword: false },
+      { userId: '68980003', password: '1234', role: 'student', name: 'นักเรียนตัวอย่าง สาม', email: 'sample3@example.com', studentId: '68980003', school: 'โรงเรียนตัวอย่าง', mustChangePassword: false },
+      { userId: '68980004', password: '1234', role: 'student', name: 'นักเรียนตัวอย่าง สี่', email: 'sample4@example.com', studentId: '68980004', school: 'โรงเรียนตัวอย่าง', mustChangePassword: false },
       { userId: 'advisor@example.com', password: 'demo123', role: 'advisor', name: 'ดร. ปรียา เมธากุล', email: 'advisor@example.com', phone: '055123456', school: 'มหาวิทยาลัยนเรศวร', photoUrl: '' },
       { userId: 'coadvisor@example.com', password: 'demo123', role: 'co_advisor', name: 'รศ.ดร.วันดี วัฒนชัยยิ่งเจริญ', email: 'coadvisor@example.com', phone: '055654321', school: 'มหาวิทยาลัยนเรศวร', photoUrl: '' },
       { userId: 'schooladvisor@example.com', password: 'demo123', role: 'school_advisor', name: 'อาจารย์ศรวรรณ ป้อมสุข', email: 'schooladvisor@example.com', phone: '0812223333', school: 'โรงเรียนตัวอย่าง', photoUrl: '' }
@@ -2508,7 +2508,7 @@ function getDemoStore() {
         projectId: 'SSC13-SE-02',
         title: 'ระบบคัดแยกวัสดุรีไซเคิลด้วยภาพ',
         studentIds: '68980003,68980004',
-        studentNames: 'นิสิตตัวอย่าง สาม,นิสิตตัวอย่าง สี่',
+        studentNames: 'นักเรียนตัวอย่าง สาม,นักเรียนตัวอย่าง สี่',
         advisorId: 'coadvisor@example.com',
         coAdvisorId: 'advisor@example.com',
         school: 'SE',
@@ -2519,8 +2519,8 @@ function getDemoStore() {
     ],
     submissions: [
       { submissionId: 'DEMO-001', projectId: 'PF-001', stageId: 'progress_1', version: 1, studentId: '68983244', studentNames: 'ณภัทร ใจดี', title: 'รายงานความก้าวหน้าตัวอย่าง', workType: 'รายงานความก้าวหน้า', fileUrl: 'demo-project.pdf', status: 'ส่งแล้ว', createdAt: now, updatedAt: now },
-      { submissionId: 'DEMO-002', projectId: 'SSC13-SE-02', stageId: 'progress_1', version: 1, studentId: '68980003', studentNames: 'นิสิตตัวอย่าง สาม', title: 'รายงานความก้าวหน้าตัวอย่าง', workType: 'รายงานความก้าวหน้า', fileUrl: 'demo-project.pdf', status: 'อนุมัติ', createdAt: now, updatedAt: now },
-      { submissionId: 'DEMO-003', projectId: 'SSC13-SE-02', stageId: 'proposal', version: 1, studentId: '68980004', studentNames: 'นิสิตตัวอย่าง สี่', title: 'โครงร่างตัวอย่าง', workType: 'ข้อเสนอโครงงาน', fileUrl: 'demo-project.pdf', status: 'ส่งแล้ว', createdAt: now, updatedAt: now }
+      { submissionId: 'DEMO-002', projectId: 'SSC13-SE-02', stageId: 'progress_1', version: 1, studentId: '68980003', studentNames: 'นักเรียนตัวอย่าง สาม', title: 'รายงานความก้าวหน้าตัวอย่าง', workType: 'รายงานความก้าวหน้า', fileUrl: 'demo-project.pdf', status: 'อนุมัติ', createdAt: now, updatedAt: now },
+      { submissionId: 'DEMO-003', projectId: 'SSC13-SE-02', stageId: 'proposal', version: 1, studentId: '68980004', studentNames: 'นักเรียนตัวอย่าง สี่', title: 'โครงร่างตัวอย่าง', workType: 'ข้อเสนอโครงงาน', fileUrl: 'demo-project.pdf', status: 'ส่งแล้ว', createdAt: now, updatedAt: now }
     ],
     notifications: [
       { projectId: 'PF-001', processId: 'progress_1', daysBefore: 7, sentAt: now, recipients: ['student@example.com', 'friend@example.com'] },
@@ -2542,11 +2542,11 @@ function ensureDemoThirtyProjects(data) {
     const studentIds = [String(68990001 + index * 2), String(68990002 + index * 2)];
     studentIds.forEach((studentId, member) => data.users.push({
       userId: studentId, studentId, password: '1234', role: 'student',
-      name: `นิสิตสาธิต ${index + 1}-${member + 1}`, email: '', mustChangePassword: false
+      name: `นักเรียนสาธิต ${index + 1}-${member + 1}`, email: '', mustChangePassword: false
     }));
     data.projects.push({
       projectId, title: `โครงงานสาธิต ${branches[index % branches.length]} ลำดับ ${index + 1}`,
-      studentIds: studentIds.join(','), studentNames: studentIds.map((_, member) => `นิสิตสาธิต ${index + 1}-${member + 1}`).join(','),
+      studentIds: studentIds.join(','), studentNames: studentIds.map((_, member) => `นักเรียนสาธิต ${index + 1}-${member + 1}`).join(','),
       advisorId: index % 2 ? 'advisor@example.com' : 'coadvisor@example.com',
       coAdvisorId: index % 2 ? 'coadvisor@example.com' : 'advisor@example.com',
       school: branches[index % branches.length], dueDate: dueIn(45 + index),
@@ -2561,7 +2561,7 @@ function addDemoReviewHistory(data) {
   if (data.submissions.some(item => item.submissionId === 'DEMO-HISTORY-1')) return false;
   const base = {
     projectId: 'SSC13-SE-02', stageId: 'progress_1', studentId: '68980003',
-    studentNames: 'นิสิตตัวอย่าง สาม', title: 'รายงานความก้าวหน้าตัวอย่าง',
+    studentNames: 'นักเรียนตัวอย่าง สาม', title: 'รายงานความก้าวหน้าตัวอย่าง',
     workType: 'รายงานความก้าวหน้า', fileUrl: 'demo-project.pdf',
     reviewerId: 'coadvisor@example.com', reviewerName: 'รศ.ดร.วันดี วัฒนชัยยิ่งเจริญ', status: 'ขอแก้ไข'
   };

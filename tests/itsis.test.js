@@ -55,8 +55,8 @@ const dueIn = days => new Date(today.getTime() + days * 86400000).toISOString();
 const rows = {
   Projects: [projects[0]],
   Users: [
-    { userId: '111', studentId: '111', name: 'นิสิตหนึ่ง', email: 'one@nu.ac.th', active: 'TRUE' },
-    { userId: '222', studentId: '222', name: 'นิสิตสอง', email: '', active: 'TRUE' },
+    { userId: '111', studentId: '111', name: 'นักเรียนหนึ่ง', email: 'one@nu.ac.th', active: 'TRUE' },
+    { userId: '222', studentId: '222', name: 'นักเรียนสอง', email: '', active: 'TRUE' },
     { userId: 'teacher-a', name: 'อาจารย์', email: 'partial-address', active: 'TRUE' }
   ],
   ProgressSteps: [],
