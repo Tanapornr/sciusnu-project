@@ -1623,7 +1623,7 @@ function renderProjects(projects) {
     project.advisorName, project.coAdvisorName, project.schoolAdvisorName,
     project.advisorId, project.coAdvisorId, project.schoolAdvisorId,
     ...(project.advisorProfiles || []).map(profile => profile.name)
-  ].some(value => String(value || '').toLocaleLowerCase('th-TH').includes(query))) : cohortProjects;
+  ].some(value => String(value || '').toLocaleLowerCase('th-TH').includes(query))) : projects;
   const activeProjects = visibleProjects.filter(project => !isProjectCompleted(project));
   const completedProjects = visibleProjects.filter(isProjectCompleted);
   const advisorView = ['advisor', 'co_advisor', 'school_advisor'].includes(state.auth?.user?.role);
