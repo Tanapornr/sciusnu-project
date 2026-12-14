@@ -4449,6 +4449,24 @@ body, button, input, select, textarea, table {
 .history-row small { margin-top: .25rem; color: #666; }
 .history-row p { flex-basis: 100%; margin: 0; color: #8b3e18; }
 .history-row a { color: #b74611; font-weight: 800; }
+.history-groups { display: grid; gap: 1rem; }
+.history-group { padding: 1.1rem; border: 1px solid #dededc; border-radius: 18px; background: #fff; }
+.history-group-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding-bottom: .9rem; border-bottom: 1px solid #e9e6e3; }
+.history-group-head small, .history-group-head span:not(.pill) { color: #777; }
+.history-group-head h3 { margin: .15rem 0; font-size: 1.1rem; }
+.history-rounds { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.history-round { display: flex; gap: .8rem; padding: 1rem 0 0; }
+.history-round-marker { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff0e7; color: #a53c0f; font-weight: 900; }
+.history-round-content { flex: 1; min-width: 0; padding-bottom: 1rem; border-bottom: 1px solid #f0eeec; }
+.history-round:last-child .history-round-content { border-bottom: 0; padding-bottom: 0; }
+.history-round-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .3rem; }
+.history-round-top span { color: #777; font-size: .85rem; }
+.history-round-content > p { margin: .35rem 0; color: #555; }
+.history-round-content > a { color: #b74611; font-weight: 800; }
+.history-review { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .7rem; margin-top: .75rem; padding: .8rem; border-left: 3px solid #e65b16; border-radius: 8px; background: #fff8f3; }
+.history-review small { color: #777; }
+.history-review p { flex-basis: 100%; margin: .15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #543a2e; }
+.history-waiting { margin-top: .7rem; color: #7a6b62; }
 .settings-profile { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
 .settings-avatar { display: grid; place-items: center; flex: none; width: 68px; height: 68px; overflow: hidden; border-radius: 50%; background: #fff0e7; color: #a53c0f; font-size: 1.5rem; font-weight: 800; }
 .settings-avatar img { width: 100%; height: 100%; object-fit: cover; }

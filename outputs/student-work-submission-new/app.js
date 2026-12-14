@@ -690,13 +690,30 @@ function ensureAdvisorPanel(id, title) {
 function renderAdvisorHistory(user, submissions) {
   if (!['advisor', 'co_advisor', 'school_advisor'].includes(user.role)) return;
   const body = ensureAdvisorPanel('history', 'ประวัติการส่งงานและผลตรวจ');
-  body.innerHTML = submissions.length ? `<div class="history-list">${submissions.map(item => `
-    <article class="history-row">
-      <div><strong>${escapeHtml(item.title || item.projectTitle || item.projectId || 'งานโครงงาน')}</strong><small>${escapeHtml(item.projectId || '')} · ${escapeHtml(item.workType || '')} · ${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</small></div>
-      <span class="pill ${statusClass(item.status)}">${escapeHtml(displaySubmissionStatus(item.status))}</span>
-      ${item.reviewerNote ? `<p>คำแนะนำจากอาจารย์: ${escapeHtml(item.reviewerNote)}</p>` : ''}
-      ${item.canViewFile !== false && item.fileUrl ? `<a href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ที่ส่ง</a>` : ''}
-    </article>`).join('')}</div>` : emptyState('ยังไม่มีประวัติการส่งงาน');
+  const groups = new Map();
+  for (const item of submissions) {
+    const key = `${item.projectId || ''}|${submissionStageId(item)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const sortedGroups = [...groups.values()].sort((a, b) =>
+    new Date(b[0].createdAt || b[0].updatedAt || 0) - new Date(a[0].createdAt || a[0].updatedAt || 0)
+  );
+  body.innerHTML = sortedGroups.length ? `<div class="history-groups">${sortedGroups.map(items => {
+    items.sort((a, b) => new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0));
+    const latest = items[items.length - 1];
+    return `<section class="history-group">
+      <div class="history-group-head"><div><small>${escapeHtml(latest.projectId || '')} · ${escapeHtml(latest.workType || '')}</small><h3>${escapeHtml(latest.projectTitle || latest.title || latest.projectId || 'งานโครงงาน')}</h3><span>ส่งแล้ว ${items.length} ครั้ง</span></div><span class="pill ${statusClass(latest.status)}">${escapeHtml(displaySubmissionStatus(latest.status))}</span></div>
+      <ol class="history-rounds">${items.map((item, index) => `<li class="history-round">
+        <div class="history-round-marker">${index + 1}</div><div class="history-round-content">
+          <div class="history-round-top"><strong>ส่งครั้งที่ ${index + 1}</strong><span>${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</span></div>
+          <p>นักเรียนส่งไฟล์${item.note ? ` · หมายเหตุ: ${escapeHtml(item.note)}` : ''}</p>
+          ${item.canViewFile !== false && item.fileUrl ? `<a href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ครั้งที่ ${index + 1}</a>` : ''}
+          ${['อนุมัติ', 'ขอแก้ไข'].includes(item.status) ? `<div class="history-review"><span class="pill ${statusClass(item.status)}">${escapeHtml(displaySubmissionStatus(item.status))}</span><strong>${escapeHtml(item.reviewerName || 'อาจารย์ที่ปรึกษาหลัก')}</strong><small>${escapeHtml(formatDate(item.updatedAt || item.createdAt))}</small><p>${item.reviewerNote ? escapeHtml(item.reviewerNote) : 'ไม่มีข้อความเพิ่มเติมจากอาจารย์'}</p></div>` : '<div class="history-waiting">รออาจารย์ตรวจ</div>'}
+        </div>
+      </li>`).join('')}</ol>
+    </section>`;
+  }).join('')}</div>` : emptyState('ยังไม่มีประวัติการส่งงาน');
 }
 
 function renderAccountSettings(user) {
@@ -2138,7 +2155,11 @@ function escapeAttribute(value) {
 
 function getDemoStore() {
   const existing = localStorage.getItem(DEMO_KEY);
-  if (existing) return JSON.parse(existing);
+  if (existing) {
+    const data = JSON.parse(existing);
+    if (addDemoReviewHistory(data)) setDemoStore(data);
+    return data;
+  }
 
   const now = new Date().toISOString();
   const dueIn = days => new Date(Date.now() + days * 86400000).toISOString();
@@ -2190,8 +2211,24 @@ function getDemoStore() {
       { projectId: 'SSC13-SE-02', processId: 'progress_1', daysBefore: 3, sentAt: now, recipients: ['sample3@example.com', 'sample4@example.com'] }
     ]
   };
+  addDemoReviewHistory(data);
   localStorage.setItem(DEMO_KEY, JSON.stringify(data));
   return data;
+}
+
+function addDemoReviewHistory(data) {
+  if (data.submissions.some(item => item.submissionId === 'DEMO-HISTORY-1')) return false;
+  const base = {
+    projectId: 'SSC13-SE-02', stageId: 'progress_1', studentId: '68980003',
+    studentNames: 'นิสิตตัวอย่าง สาม', title: 'รายงานความก้าวหน้าตัวอย่าง',
+    workType: 'รายงานความก้าวหน้า', fileUrl: 'demo-project.pdf',
+    reviewerId: 'coadvisor@example.com', reviewerName: 'รศ.ดร.วันดี วัฒนชัยยิ่งเจริญ', status: 'ขอแก้ไข'
+  };
+  data.submissions.push(
+    { ...base, submissionId: 'DEMO-HISTORY-1', version: 1, reviewerNote: 'กรุณาเพิ่มตารางผลทดลองและระบุวิธีเก็บข้อมูลให้ชัดเจน', createdAt: new Date(Date.now() - 14 * 86400000).toISOString(), updatedAt: new Date(Date.now() - 13 * 86400000).toISOString() },
+    { ...base, submissionId: 'DEMO-HISTORY-2', version: 2, reviewerNote: 'ตารางครบแล้ว กรุณาแก้คำอธิบายรูปที่ 2 และตรวจหน่วยวัดอีกครั้ง', createdAt: new Date(Date.now() - 8 * 86400000).toISOString(), updatedAt: new Date(Date.now() - 7 * 86400000).toISOString() }
+  );
+  return true;
 }
 
 function setDemoStore(data) {
@@ -2298,6 +2335,8 @@ async function demoApi(action, payload) {
     }
     submission.status = payload.status;
     submission.reviewerNote = payload.note;
+    submission.reviewerId = state.auth.user.userId;
+    submission.reviewerName = state.auth.user.name;
     submission.updatedAt = new Date().toISOString();
     setDemoStore(store);
     return { ok: true };
