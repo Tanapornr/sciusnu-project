@@ -58,7 +58,10 @@
         <button class="nav-item hidden" data-view="status">สถานะการส่งงาน</button>
         <button class="nav-item" data-view="submit">ส่งงาน</button>
         <button class="nav-item" data-view="review">ตรวจงาน</button>
-        <button class="nav-item" data-view="admin">จัดการระบบ</button>
+        <button class="nav-item" data-view="admin">Agent และแจ้งเตือน</button>
+        <button class="nav-item hidden" data-view="deadlines">กำหนดส่งทุกโครงงาน</button>
+        <button class="nav-item hidden" data-view="projects">เพิ่มโครงงาน</button>
+        <button class="nav-item hidden" data-view="accounts">บัญชีและอาจารย์</button>
       </nav>
 
       <button id="logoutButton" class="ghost-button">ออกจากระบบ</button>
@@ -218,11 +221,10 @@
               <div>
                 <span class="eyebrow">Deadlines</span>
                 <h2>กำหนดส่งรายระยะ</h2>
-                <p>ตั้งวันและเวลา พร้อมสร้างกิจกรรมใน Google Calendar</p>
+                <p>ตั้งวันและเวลาเดียวกันให้ทุกโครงงาน พร้อมสร้างกิจกรรม Google Calendar แยกตามโครงงาน</p>
               </div>
             </div>
             <form id="deadlineForm" class="stack">
-              <label>โครงงาน <select id="deadlineProject" required></select></label>
               <label>ระยะงาน
                 <select id="deadlineStage" required>
                   <option value="progress_1">Stage 1 — รายงานความก้าวหน้า</option>
@@ -231,7 +233,8 @@
                 </select>
               </label>
               <label>วันและเวลา <input id="deadlineAt" type="datetime-local" required></label>
-              <button class="primary-button" type="submit">บันทึกกำหนดส่ง</button>
+              <button id="saveAllDeadlinesButton" class="primary-button" type="submit">บันทึกให้ทุกโครงงาน</button>
+              <div id="bulkDeadlineResult" class="soft-note hidden" role="status"></div>
               <button id="installAutomationButton" class="secondary-button" type="button">เปิดแจ้งเตือนอัตโนมัติ 7/3 วัน</button>
               <button id="scanDeadlinesButton" class="secondary-button" type="button">สแกนกำหนดส่งตอนนี้ (ทดสอบ)</button>
             </form>

@@ -113,6 +113,7 @@ function route_(request) {
   if (action === 'createUser') return createUser_(user, payload);
   if (action === 'createProject') return createProject_(user, payload);
   if (action === 'updateDeadline') return updateDeadline_(user, payload);
+  if (action === 'updateAllDeadlines') return updateAllDeadlines_(user, payload);
   if (action === 'installDeadlineAutomation') return installDeadlineAutomation_(user);
   if (action === 'scanDeadlinesNow') {
     requireAdmin_(user);
@@ -563,6 +564,34 @@ function updateDeadline_(user, payload) {
   }
   audit_(user.userId, 'updateDeadline', projectId + ' ' + processId + ' ' + due.toISOString());
   return { projectId: projectId, processId: processId, dueDate: due.toISOString(), calendarEventId: calendarEventId, calendarCreated: calendarCreated, calendarInvitees: calendarInvitees, calendarError: calendarError };
+}
+
+function updateAllDeadlines_(user, payload) {
+  requireAdmin_(user);
+  var processId = String(payload.processId || '').trim();
+  var dueDate = String(payload.dueDate || '').trim();
+  if (REQUIRED_STAGE_IDS.indexOf(processId) === -1 || !dueDate || isNaN(new Date(dueDate).getTime())) {
+    throw new Error('กรุณาเลือกระยะงานและวันเวลาที่ถูกต้อง');
+  }
+  var projects = readRows_(SHEETS.projects).filter(function (item) { return !!item.projectId; });
+  if (!projects.length) throw new Error('ยังไม่มีโครงงานให้กำหนดวันส่ง');
+  var results = { total: projects.length, updated: 0, calendarCreated: 0, calendarInvitees: 0, failures: [] };
+  projects.forEach(function (project) {
+    try {
+      var result = updateDeadline_(user, { projectId: project.projectId, processId: processId, dueDate: dueDate });
+      results.updated += 1;
+      if (result.calendarCreated) {
+        results.calendarCreated += 1;
+        results.calendarInvitees += result.calendarInvitees || 0;
+      } else {
+        results.failures.push({ projectId: project.projectId, reason: result.calendarError || 'สร้างกิจกรรม Calendar ไม่สำเร็จ' });
+      }
+    } catch (error) {
+      results.failures.push({ projectId: project.projectId, reason: error.message || String(error) });
+    }
+  });
+  audit_(user.userId, 'updateAllDeadlines', processId + ' ' + dueDate + ' ' + results.updated + '/' + results.total);
+  return results;
 }
 
 function installDeadlineAutomation_(user) {

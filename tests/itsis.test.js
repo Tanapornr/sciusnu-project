@@ -141,6 +141,19 @@ context.CalendarApp = { getDefaultCalendar: () => ({
 assert.equal(context.upsertDeadlineCalendarEvent_(projects[0], 'progress_1', new Date(dueIn(7)), ''), 'calendar-event-1');
 assert.equal(calendarOptions.guests, 'one@nu.ac.th');
 assert.equal(calendarOptions.sendInvites, true);
+const originalUpdateDeadline = context.updateDeadline_;
+const bulkTargets = [];
+context.updateDeadline_ = (user, payload) => {
+  bulkTargets.push(payload.projectId);
+  return { calendarCreated: true, calendarInvitees: 2 };
+};
+const bulk = context.updateAllDeadlines_({ role: 'admin', userId: 'admin' }, { processId: 'proposal', dueDate: dueIn(7) });
+assert.equal(bulk.total, 1);
+assert.equal(bulk.updated, 1);
+assert.equal(bulk.calendarInvitees, 2);
+assert.deepEqual(bulkTargets, ['SSC13-CH-01']);
+assert.throws(() => context.updateAllDeadlines_({ role: 'student' }, { processId: 'proposal', dueDate: dueIn(7) }), /ผู้ดูแลระบบ/);
+context.updateDeadline_ = originalUpdateDeadline;
 context.requireUser_ = () => ({ role: 'student', userId: '111' });
 assert.throws(() => context.route_({ action: 'createRequest', token: 'ignored', payload: {} }), /ไม่พบคำสั่ง/);
 

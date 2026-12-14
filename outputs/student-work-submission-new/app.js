@@ -17,7 +17,6 @@ const state = {
   dashboard: null,
   view: 'overview',
   defaultViewApplied: false,
-  projectCohort: 'all',
   projectSearch: ''
 };
 
@@ -479,20 +478,26 @@ async function handleCreateProject(event) {
 
 async function handleUpdateDeadline(event) {
   event.preventDefault();
+  const button = document.getElementById('saveAllDeadlinesButton');
   try {
     if (!elements.deadlineAt.value) throw new Error('กรุณากำหนดวันและเวลา');
-    const result = await api('updateDeadline', {
-      projectId: elements.deadlineProject.value,
+    if (button) button.disabled = true;
+    const result = await api('updateAllDeadlines', {
       processId: elements.deadlineStage.value,
       dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
-    const calendarMessage = result.calendarCreated
-      ? (result.calendarInvitees > 0 ? `บันทึกวันส่งและส่งคำเชิญ Calendar ไปยังอีเมลนิสิต ${result.calendarInvitees} คนแล้ว` : 'บันทึกวันส่งใน Calendar แล้ว ยังไม่ส่งคำเชิญเพราะไม่มีอีเมลนิสิต')
-      : `บันทึกวันส่งแล้ว แต่สร้างกิจกรรม Calendar ไม่สำเร็จ: ${result.calendarError || 'ตรวจสิทธิ์บัญชี Google'}`;
-    toast(isDemoMode() ? 'โหมดสาธิต: บันทึกกำหนดส่งตัวอย่างแล้ว (ไม่สร้างกิจกรรมจริง)' : calendarMessage, !isDemoMode() && !result.calendarCreated);
+    const message = `บันทึกกำหนดส่ง ${result.updated || 0}/${result.total || 0} โครงงาน · Calendar ${result.calendarCreated || 0} รายการ · อีเมลนิสิตที่เชิญได้ ${result.calendarInvitees || 0} คน${isDemoMode() ? ' (ข้อมูลสาธิต ไม่ส่งจริง)' : ''}`;
+    const resultBox = document.getElementById('bulkDeadlineResult');
+    if (resultBox) {
+      resultBox.textContent = result.failures?.length ? `${message} · มีปัญหา ${result.failures.length} โครงงาน: ${result.failures.map(item => item.projectId).join(', ')}` : message;
+      resultBox.classList.remove('hidden');
+    }
+    toast(message, !!result.failures?.length);
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
@@ -570,9 +575,35 @@ function render() {
   }
   renderReviewQueue(queue);
   renderSubmitOptions(projects);
+  organizeAdminPanels();
   renderDeadlineOptions(projects);
   applyRoleVisibility(user.role);
   applyDefaultView();
+}
+
+function organizeAdminPanels() {
+  const adminPanel = document.getElementById('adminPanel');
+  if (!adminPanel) return;
+  if (state.auth?.user?.role === 'admin') {
+    const status = document.getElementById('statusPanel');
+    const submissionCard = elements.submissionList?.closest('.panel-card');
+    if (status && submissionCard && submissionCard.parentElement !== status) status.appendChild(submissionCard);
+    document.getElementById('advisorFocus')?.remove();
+    document.getElementById('advisorHomeQueue')?.remove();
+    document.getElementById('advisorMore')?.remove();
+  }
+  for (const [view, formId] of [['accounts', 'userForm'], ['projects', 'projectForm'], ['deadlines', 'deadlineForm']]) {
+    let panel = document.getElementById(`${view}Panel`);
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.id = `${view}Panel`;
+      panel.className = 'view-panel hidden admin-form-page';
+      adminPanel.after(panel);
+    }
+    const card = document.getElementById(formId)?.closest('.panel-card');
+    if (card && card.parentElement !== panel) panel.appendChild(card);
+  }
+  adminPanel.querySelector('.two-column')?.remove();
 }
 
 function applyStudentShell(role) {
@@ -853,7 +884,7 @@ function renderAdminOverview(data) {
   const missingEmails = new Set(projects.flatMap(project => project.students || []).filter(student => !student.email).map(student => student.studentId)).size;
   target.innerHTML = `
     <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน ${projects.length} โครงงาน</h2><p>${isDemoMode() ? 'ข้อมูลจำลอง 30 โครงงาน / 60 นิสิต สำหรับสาธิต ไม่มีการส่งอีเมลจริง' : 'ข้อมูลโครงงานและบันทึกการแจ้งเตือนจริงจาก Google Sheets'}</p></div></div>
-    <div class="admin-actions"><a href="#deadlineForm">กำหนดวันส่งและ Calendar</a><a href="#userForm">เพิ่มบัญชี / อีเมลนิสิต</a><a href="#projectForm">เพิ่มโครงงานและที่ปรึกษา</a><a href="#scanDeadlinesButton">ทดสอบ Agent แจ้งเตือน</a></div>
+    <div class="admin-actions"><button type="button" data-switch-view="deadlines">กำหนดวันส่งทุกโครงงาน</button><button type="button" data-switch-view="accounts">เพิ่มบัญชี / อาจารย์</button><button type="button" data-switch-view="projects">เพิ่มโครงงาน</button></div>
     <div class="admin-metrics">
       <div><small>ส่งแจ้งเตือนแล้ว</small><strong>${escapeHtml(summary.people || 0)}</strong><span>ผู้รับไม่ซ้ำ · ${escapeHtml(summary.deliveries || 0)} อีเมล</span></div>
       <div><small>ยังไม่ได้ส่งงานระยะปัจจุบัน</small><strong>${notSubmittedIds.size}</strong><span>${notSubmitted.length} โครงงาน</span></div>
@@ -1585,12 +1616,8 @@ function renderProjects(projects) {
     return;
   }
 
-  const cohorts = [...new Set(projects.map(projectCohort).filter(Boolean))].sort();
-  const cohortProjects = state.auth?.user?.role !== 'admin' || state.projectCohort === 'all'
-    ? projects
-    : projects.filter(project => projectCohort(project) === state.projectCohort);
   const query = state.projectSearch.trim().toLocaleLowerCase('th-TH');
-  const visibleProjects = query ? cohortProjects.filter(project => [
+  const visibleProjects = query ? projects.filter(project => [
     project.projectId, project.title, project.studentNames, project.studentIds,
     project.advisorName, project.coAdvisorName, project.schoolAdvisorName,
     project.advisorId, project.coAdvisorId, project.schoolAdvisorId,
@@ -1625,12 +1652,6 @@ function renderProjects(projects) {
       <label class="project-search-label">ค้นหาโครงงาน / นิสิต / อาจารย์
         <input id="projectSearch" type="search" placeholder="พิมพ์ชื่อ รหัส หรืออาจารย์ที่ปรึกษา" value="${escapeAttribute(state.projectSearch)}" autocomplete="off">
       </label>
-      ${state.auth?.user?.role === 'admin' ? `<label>รุ่น (ตัวเลือกเสริม)
-        <select id="projectCohortFilter">
-          <option value="all">ทั้งหมด</option>
-          ${cohorts.map(cohort => `<option value="${escapeAttribute(cohort)}" ${state.projectCohort === cohort ? 'selected' : ''}>${escapeHtml(cohort)}</option>`).join('')}
-        </select>
-      </label>` : ''}
       <span>${visibleProjects.length} โครงงาน</span>
     </div>
   `;
@@ -1645,10 +1666,6 @@ function renderProjects(projects) {
       ${completedProjects.length ? table(completedProjects) : emptyState('ยังไม่มีโครงงานที่เสร็จสมบูรณ์')}
     </section>`}
   `;
-  document.getElementById('projectCohortFilter')?.addEventListener('change', event => {
-    state.projectCohort = event.target.value;
-    renderProjects(projects);
-  });
   document.getElementById('projectSearch')?.addEventListener('input', event => {
     state.projectSearch = event.target.value;
     const cursor = event.target.selectionStart;
@@ -2041,8 +2058,11 @@ function applyRoleVisibility(role) {
   document.querySelector('[data-view="review"]').classList.toggle('hidden', !['advisor', 'co_advisor', 'school_advisor'].includes(role));
   document.querySelector('[data-view="status"]').classList.toggle('hidden', !isAdmin);
   document.querySelector('[data-view="admin"]').classList.toggle('hidden', !isAdmin);
+  for (const view of ['deadlines', 'projects', 'accounts']) {
+    document.querySelector(`[data-view="${view}"]`)?.classList.toggle('hidden', !isAdmin);
+  }
 
-  if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (state.view === 'admin' && !isAdmin) || (state.view === 'status' && !isAdmin)) {
+  if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (['admin', 'status', 'deadlines', 'projects', 'accounts'].includes(state.view) && !isAdmin)) {
     switchView('overview');
   }
 }
@@ -2662,6 +2682,17 @@ async function demoApi(action, payload) {
     if (payload.processId === 'final_report') project.dueDate = payload.dueDate;
     setDemoStore(store);
     return { projectId: payload.projectId, processId: payload.processId, dueDate: payload.dueDate, calendarCreated: true };
+  }
+
+  if (action === 'updateAllDeadlines') {
+    if (state.auth.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบเท่านั้น');
+    if (!['progress_1', 'proposal', 'final_report'].includes(payload.processId) || !payload.dueDate || Number.isNaN(new Date(payload.dueDate).getTime())) throw new Error('กรุณาเลือกระยะงานและวันเวลาที่ถูกต้อง');
+    store.projects.forEach(project => {
+      project.deadlines = { ...(project.deadlines || {}), [payload.processId]: payload.dueDate };
+      if (payload.processId === 'final_report') project.dueDate = payload.dueDate;
+    });
+    setDemoStore(store);
+    return { total: store.projects.length, updated: store.projects.length, calendarCreated: 0, calendarInvitees: 0, failures: [] };
   }
 
   if (action === 'installDeadlineAutomation') {
