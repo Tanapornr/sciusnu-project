@@ -362,9 +362,11 @@ function submitWork_(user, payload) {
   appendRow_(SHEETS.submissions, submission);
   markProjectProgressFromSubmission_(project, submission, 'submitted', now, user);
   updateRowById_(SHEETS.projects, 'projectId', project.projectId, { status: 'ส่งงานแล้ว', updatedAt: now });
-  notifyReviewers_(project, submission);
+  var teammateEmailsSent = 0;
+  try { notifyReviewers_(project, submission); } catch (reviewError) { audit_('system', 'reviewerEmailFailed', String(reviewError)); }
+  try { teammateEmailsSent = notifyTeammates_(project, submission); } catch (teammateError) { audit_('system', 'teammateEmailFailed', String(teammateError)); }
   audit_(user.userId, 'submitWork', submission.submissionId);
-  return { submissionId: submission.submissionId, stageId: stageId, version: submission.version };
+  return { submissionId: submission.submissionId, stageId: stageId, version: submission.version, teammateEmailsSent: teammateEmailsSent };
 }
 
 function reviewSubmission_(user, payload) {
@@ -1057,6 +1059,34 @@ function notifyReviewers_(project, submission) {
   });
 }
 
+function notifyTeammates_(project, submission) {
+  var studentIds = split_(project.studentIds);
+  var sent = 0;
+  readRows_(SHEETS.users).forEach(function (student) {
+    var studentId = String(student.studentId || student.userId || '');
+    if (studentIds.indexOf(studentId) === -1 || studentId === String(submission.studentId) || !isActive_(student) || !isEmail_(student.email)) return;
+    MailApp.sendEmail(
+      student.email,
+      '[' + SETTINGS.appName + '] เพื่อนร่วมกลุ่มส่งงานแล้ว: ' + submission.workType,
+      [
+        'เรียน ' + (student.name || 'นักเรียน'),
+        '',
+        (submission.studentNames || 'เพื่อนร่วมกลุ่ม') + ' ส่งงานโครงงานแล้ว',
+        'โครงงาน: ' + (project.title || project.projectId),
+        'รหัสโครงงาน: ' + project.projectId,
+        'ระยะงาน: ' + submission.workType,
+        'ส่งเมื่อ: ' + formatThaiDateTime_(new Date(submission.createdAt)),
+        'สถานะ: ส่งแล้ว รออาจารย์ตรวจ',
+        '',
+        'เข้าสู่ระบบเพื่อดูไฟล์และติดตามผลการตรวจได้ที่ https://sciusnu-project.vercel.app/'
+      ].join('\n')
+    );
+    sent += 1;
+  });
+  audit_('system', 'notifyTeammates', submission.submissionId + ' | sent=' + sent);
+  return sent;
+}
+
 function notifyStudents_(project, submission, status, note, reviewer) {
   var users = readRows_(SHEETS.users);
   var studentIds = split_(project.studentIds);
@@ -1168,7 +1198,7 @@ function runDeadlineNotifications() {
 
 function deadlineRecipients_(project, users) {
   var studentIds = split_(project.studentIds);
-  var advisorKeys = [project.advisorId].filter(Boolean).map(function (value) { return String(value).toLowerCase(); });
+  var advisorKeys = [project.advisorId, project.coAdvisorId, project.schoolAdvisorId].filter(Boolean).map(function (value) { return String(value).toLowerCase(); });
   var seen = {};
   return users.filter(function (user) {
     if (!isEmail_(user.email) || !isActive_(user)) return false;

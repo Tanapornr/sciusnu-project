@@ -1349,6 +1349,16 @@ a {
 .notification-card details { font-size: .84rem; }
 .notification-card summary { width: fit-content; color: #b74715; cursor: pointer; font-weight: 800; }
 .notification-card details p { overflow-wrap: anywhere; margin: .4rem 0 0; color: #5b6572; }
+.notification-audience { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .25rem; }
+.notification-audience span { padding: .35rem .65rem; border-radius: 999px; background: #f4e9e1; color: #9e4316; font-size: .82rem; font-weight: 800; }
+.notification-audience span + span { background: #eceff2; color: #425466; }
+.notification-card details ul { display: grid; gap: .45rem; padding-left: 1.2rem; overflow-wrap: anywhere; }
+.notification-card details li small { display: block; }
+.notification-template { margin: 0 0 1.25rem; padding: .9rem 1rem; border: 1px solid #ecd5c7; border-radius: 16px; background: #fff8f3; }
+.notification-template summary { color: #a94716; cursor: pointer; font-weight: 800; }
+.notification-template > div { padding-top: .8rem; }
+.notification-template p { line-height: 1.7; }
+.notification-template small { color: #667085; }
 
 @media (max-width: 760px) {
   .notification-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

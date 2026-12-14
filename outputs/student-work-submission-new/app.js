@@ -390,7 +390,7 @@ async function handleSubmitWork(event) {
     if (!isPdfFile(selectedFile)) throw new Error('อัปโหลดได้เฉพาะไฟล์ PDF เท่านั้น');
     const filePayload = selectedFile ? await readFilePayload(selectedFile) : {};
 
-    await api('submitWork', {
+    const result = await api('submitWork', {
       projectId: elements.submitProject.value,
       workType: document.getElementById('workType').value,
       note: document.getElementById('studentNote').value.trim(),
@@ -398,7 +398,7 @@ async function handleSubmitWork(event) {
     });
     elements.submitForm.reset();
     updateSelectedProjectTitle();
-    toast(isDemoMode() ? 'โหมดสาธิต: บันทึกการส่งงานตัวอย่างแล้ว' : 'ส่งงานเรียบร้อยแล้ว');
+    toast(isDemoMode() ? 'โหมดสาธิต: ส่งงานแล้ว สมาชิกในกลุ่มเห็นสถานะเดียวกัน (ไม่มีอีเมลจริง)' : `ส่งงานแล้ว สมาชิกในกลุ่มเห็นสถานะเดียวกัน · แจ้งอีเมลเพื่อน ${result.teammateEmailsSent || 0} คน`);
     await loadDashboard();
     switchView('overview');
   } catch (error) {
@@ -864,7 +864,7 @@ function renderNotificationSummary(summary, projects = []) {
   if (!elements.notificationSummary) return;
   const data = summary || { people: 0, deliveries: 0, sevenDays: 0, threeDays: 0, recent: [] };
   const recent = Array.isArray(data.recent) ? data.recent : [];
-  const titles = Object.fromEntries(projects.map(project => [project.projectId, project.title || project.projectId]));
+  const projectMap = Object.fromEntries(projects.map(project => [project.projectId, project]));
   const stageTitles = { progress_1: 'รายงานความก้าวหน้า', proposal: 'โครงร่างโครงงาน', final_report: 'รายงานฉบับสมบูรณ์' };
   elements.notificationSummary.innerHTML = `
     <div class="section-head"><div><span class="eyebrow">Notification Agent</span><h2>สรุปการแจ้งเตือนกำหนดส่ง</h2><p>${isDemoMode() ? 'ข้อมูลตัวอย่างสำหรับสาธิต ไม่มีการส่งอีเมลจริง' : 'นับจากอีเมลที่ส่งและบันทึกสำเร็จในโครงงานที่คุณดูแล'}</p></div></div>
@@ -874,16 +874,28 @@ function renderNotificationSummary(summary, projects = []) {
       <div><span>ก่อนกำหนด 7 วัน</span><strong>${escapeHtml(data.sevenDays || 0)}</strong><small>ฉบับ</small></div>
       <div><span>ก่อนกำหนด 3 วัน</span><strong>${escapeHtml(data.threeDays || 0)}</strong><small>ฉบับ</small></div>
     </div>
+    <details class="notification-template"><summary>ดูตัวอย่างอีเมลเมื่อเพื่อนร่วมกลุ่มส่งงาน</summary><div><strong>หัวข้อ: [ProjectFlow] เพื่อนร่วมกลุ่มส่งงานแล้ว: รายงานความก้าวหน้า</strong><p>เรียน สมาชิกในกลุ่ม<br>ณภัทร ใจดี ส่งงานโครงงานแล้ว<br>โครงงาน: ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT<br>ระยะงาน: รายงานความก้าวหน้า<br>สถานะ: ส่งแล้ว รออาจารย์ตรวจ<br>เข้าสู่ระบบเพื่อดูไฟล์และติดตามผลการตรวจ</p><small>ตัวอย่างข้อความ · อีเมลจริงจะส่งเฉพาะเพื่อนร่วมกลุ่มที่มีที่อยู่อีเมลในระบบ</small></div></details>
     <div class="notification-history-head"><h3>ประวัติการแจ้งเตือนทั้งหมด</h3><span>${escapeHtml(recent.length)} รายการ</span></div>
-    ${recent.length ? `<div class="notification-card-grid">${recent.map(item => `
+    ${recent.length ? `<div class="notification-card-grid">${recent.map(item => {
+      const project = projectMap[item.projectId] || {};
+      const recipients = (item.recipients || []).map(email => {
+        const key = String(email).toLowerCase();
+        const student = (project.students || []).find(person => String(person.email || '').toLowerCase() === key);
+        const advisor = (project.advisorProfiles || []).find(person => String(person.email || '').toLowerCase() === key);
+        return { email, name: student?.name || advisor?.name || email, role: student ? 'นักเรียน' : (advisor?.role || 'ผู้รับอื่น') };
+      });
+      const studentCount = recipients.filter(person => person.role === 'นักเรียน').length;
+      const teacherCount = recipients.filter(person => person.role.startsWith('อาจารย์')).length;
+      return `
       <article class="notification-card">
         <div class="notification-card-top"><span class="notification-day">ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน</span><span class="notification-sent">ส่งแล้ว</span></div>
-        <strong>${escapeHtml(titles[item.projectId] || item.projectId || '-')}</strong>
+        <strong>${escapeHtml(project.title || item.projectId || '-')}</strong>
         <small>${escapeHtml(item.projectId || '-')} · ${escapeHtml(stageTitles[item.processId] || item.processId || '-')}</small>
-        <div class="notification-card-foot"><span>ส่งถึง ${escapeHtml((item.recipients || []).length)} คน</span><time>${escapeHtml(formatDate(item.sentAt))}</time></div>
-        <details><summary>ดูผู้รับ</summary><p>${escapeHtml((item.recipients || []).join(', ') || '-')}</p></details>
+        <div class="notification-audience"><span>นักเรียน ${studentCount} คน</span><span>อาจารย์ ${teacherCount} คน</span></div>
+        <div class="notification-card-foot"><span>ส่งถึง ${escapeHtml(recipients.length)} คน</span><time>${escapeHtml(formatDate(item.sentAt))}</time></div>
+        <details><summary>ดูผู้รับอีเมล</summary><ul>${recipients.map(person => `<li><b>${escapeHtml(person.role)}</b> ${escapeHtml(person.name)}<small>${escapeHtml(person.email)}</small></li>`).join('')}</ul></details>
       </article>
-    `).join('')}</div>` : '<p class="notification-empty">ยังไม่มีการแจ้งเตือนที่ส่งสำเร็จ เมื่อกำหนดเวลาและเติมอีเมลผู้รับ ประวัติจะปรากฏที่นี่</p>'}
+    `; }).join('')}</div>` : '<p class="notification-empty">ยังไม่มีการแจ้งเตือนที่ส่งสำเร็จ เมื่อกำหนดเวลาและเติมอีเมลผู้รับ ประวัติจะปรากฏที่นี่</p>'}
   `;
 }
 
@@ -950,7 +962,7 @@ function renderStudentDashboard(data) {
       </section>
 
       ${studentHomePeople(project, user)}
-      ${studentNextAction(project, submissions)}
+      ${studentNextAction(project, submissions, user)}
       <section class="student-home-metrics" aria-label="สรุปงาน">
         <article><span>ส่งแล้ว</span><strong>${escapeHtml(summary.sent)}</strong><small>รายการ</small></article>
         <article><span>รอตรวจ</span><strong>${escapeHtml(summary.pending)}</strong><small>รายการ</small></article>
@@ -1013,7 +1025,7 @@ function renderStudentHistory(projects, submissions) {
   body.innerHTML = history || emptyState('ยังไม่มีประวัติการส่งงาน');
 }
 
-function studentNextAction(project, submissions = []) {
+function studentNextAction(project, submissions = [], user = {}) {
   if (!project?.projectId) return '';
   const step = project.progressCurrent || {};
   const due = step.dueDate ? `กำหนด ${formatDate(step.dueDate)}` : '';
@@ -1022,7 +1034,10 @@ function studentNextAction(project, submissions = []) {
     return `<div class="next-action-card"><div><span>สิ่งที่ควรทำต่อ</span><strong>อาจารย์ส่งงานกลับให้แก้ไข</strong><small>${escapeHtml(latest?.reviewerNote || 'อ่านคำแนะนำด้านล่าง แล้วส่งไฟล์ฉบับใหม่')}</small></div><button type="button" data-switch-view="submit">ส่งฉบับแก้ไข</button></div>`;
   }
   if (['reviewing', 'submitted'].includes(step.status)) {
-    return `<div class="next-action-card is-waiting"><div><span>สถานะล่าสุด</span><strong>ส่งงานแล้ว รออาจารย์ที่ปรึกษาหลักตรวจ</strong><small>${escapeHtml(step.title || 'งานโครงงาน')}${due ? ` · ${escapeHtml(due)}` : ''}</small></div></div>`;
+    const latest = latestSubmissions(submissions).find(item => item.projectId === project.projectId && submissionStageId(item) === step.processId);
+    const isTeammate = latest && String(latest.studentId || '') !== String(user.studentId || user.userId || '');
+    const sender = latest?.studentNames || latest?.studentId || 'สมาชิกในกลุ่ม';
+    return `<div class="next-action-card is-waiting"><div><span>สถานะล่าสุด</span><strong>${isTeammate ? `${escapeHtml(sender)} ส่งงานแล้ว` : 'ส่งงานแล้ว'} รออาจารย์ที่ปรึกษาหลักตรวจ</strong><small>${escapeHtml(step.title || 'งานโครงงาน')}${latest ? ` · ส่งโดย ${escapeHtml(sender)}` : ''}${due ? ` · ${escapeHtml(due)}` : ''}</small></div></div>`;
   }
   if (!step.processId) {
     return '<div class="next-action-card is-waiting"><div><span>สถานะล่าสุด</span><strong>ครบทุกระยะแล้ว</strong><small>ติดตามผลสรุปได้จากรายการส่งงาน</small></div></div>';
@@ -1053,7 +1068,7 @@ function studentReviewHistory(project, submissions) {
     const stage = submissionStageId(item);
     counts[stage] = (counts[stage] || 0) + 1;
     return `<article class="student-history-item"><div class="student-history-head"><strong>${escapeHtml(item.workType || 'งานโครงงาน')} · ส่งครั้งที่ ${counts[stage]}</strong><span class="pill ${statusClass(item.status)}">${escapeHtml(displaySubmissionStatus(item.status))}</span></div>
-      <small>ส่ง ${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</small>
+      <small>ส่งโดย ${escapeHtml(item.studentNames || item.studentId || 'สมาชิกในกลุ่ม')} · ${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</small>
       ${item.note ? `<p>หมายเหตุที่ส่ง: ${escapeHtml(item.note)}</p>` : ''}
       ${['ขอแก้ไข', 'อนุมัติ'].includes(item.status) ? `<div class="student-history-feedback"><strong>${escapeHtml(item.reviewerName || 'อาจารย์ที่ปรึกษาหลัก')}</strong><small>ตรวจ ${escapeHtml(formatDate(item.updatedAt || item.createdAt))}</small><p>${escapeHtml(item.reviewerNote || 'ไม่มีข้อความเพิ่มเติมจากอาจารย์')}</p></div>` : '<p>รออาจารย์ตรวจ</p>'}
       ${item.canViewFile !== false && item.fileUrl ? `<a href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ครั้งนี้</a>` : ''}
@@ -2478,7 +2493,8 @@ function getDemoStore() {
   if (existing) {
     const data = JSON.parse(existing);
     const changed = addDemoReviewHistory(data);
-    if (ensureDemoThirtyProjects(data) || changed) setDemoStore(data);
+    const updatedNotifications = addDemoTeacherRecipients(data);
+    if (ensureDemoThirtyProjects(data) || changed || updatedNotifications) setDemoStore(data);
     return data;
   }
 
@@ -2528,14 +2544,31 @@ function getDemoStore() {
       { submissionId: 'DEMO-003', projectId: 'SSC13-SE-02', stageId: 'proposal', version: 1, studentId: '68980004', studentNames: 'นักเรียนตัวอย่าง สี่', title: 'โครงร่างตัวอย่าง', workType: 'ข้อเสนอโครงงาน', fileUrl: 'demo-project.pdf', status: 'ส่งแล้ว', createdAt: now, updatedAt: now }
     ],
     notifications: [
-      { projectId: 'PF-001', processId: 'progress_1', daysBefore: 7, sentAt: now, recipients: ['student@example.com', 'friend@example.com'] },
-      { projectId: 'SSC13-SE-02', processId: 'progress_1', daysBefore: 3, sentAt: now, recipients: ['sample3@example.com', 'sample4@example.com'] }
+      { projectId: 'PF-001', processId: 'progress_1', daysBefore: 7, sentAt: now, recipients: ['student@example.com', 'friend@example.com', 'advisor@example.com', 'coadvisor@example.com'] },
+      { projectId: 'SSC13-SE-02', processId: 'progress_1', daysBefore: 3, sentAt: now, recipients: ['sample3@example.com', 'sample4@example.com', 'advisor@example.com'] }
     ]
   };
   addDemoReviewHistory(data);
   ensureDemoThirtyProjects(data);
   localStorage.setItem(DEMO_KEY, JSON.stringify(data));
   return data;
+}
+
+function addDemoTeacherRecipients(data) {
+  let changed = false;
+  for (const item of data.notifications || []) {
+    const sample = item.projectId === 'PF-001' && item.processId === 'progress_1' && item.daysBefore === 7
+      ? ['advisor@example.com', 'coadvisor@example.com']
+      : item.projectId === 'SSC13-SE-02' && item.processId === 'progress_1' && item.daysBefore === 3
+        ? ['advisor@example.com'] : [];
+    for (const email of sample) {
+      if (!(item.recipients || []).includes(email)) {
+        item.recipients = [...(item.recipients || []), email];
+        changed = true;
+      }
+    }
+  }
+  return changed;
 }
 
 function ensureDemoThirtyProjects(data) {

@@ -98,6 +98,7 @@ context.storeSubmissionFile_ = () => ({ url: 'https://drive.google.com/file/test
 context.markProjectProgressFromSubmission_ = () => {};
 context.updateRowById_ = () => {};
 context.notifyReviewers_ = () => {};
+emails.length = 0;
 assert.throws(() => context.updateProfile_(teacherA, { email: 'bad-address', phone: '055123456' }), /อีเมล/);
 assert.throws(() => context.updateProfile_(teacherA, { email: 'teacher@nu.ac.th', phone: 'bad-phone' }), /เบอร์โทร/);
 let savedProfile;
@@ -113,7 +114,11 @@ for (const studentId of ['111', '222']) {
   });
   assert.equal(result.stageId, 'progress_1');
   assert.equal(rows.Submissions[0].studentId, studentId);
+  assert.equal(result.teammateEmailsSent, studentId === '222' ? 1 : 0);
 }
+assert.equal(emails.length, 1, 'only the teammate with an email receives a submission notice');
+assert.equal(emails[0].email, 'one@nu.ac.th');
+assert.match(emails[0].subject, /เพื่อนร่วมกลุ่มส่งงานแล้ว/);
 assert.throws(() => context.submitWork_({ role: 'student', studentId: '999', userId: '999' }, {
   projectId: projects[0].projectId, workType: 'รายงานความก้าวหน้า', fileData: 'pdf'
 }), /ไม่ได้อยู่ในโครงงาน/);
