@@ -1116,7 +1116,7 @@ function notifyReviewers_(project, submission) {
     sendProjectEmail_(recipient.email, subject, body, {
       badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียน ' + (recipient.name || 'อาจารย์'),
       description: isMain ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล' : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์ สถานะ และประวัติการส่งแก้ไขได้', project: project,
-      details: [['ระยะงาน', submission.workType], ['ผู้ส่ง', submission.studentNames], ['บทบาท', isMain ? 'อาจารย์ที่ปรึกษาหลัก' : (accountMatches_(recipient, project.coAdvisorId) ? 'อาจารย์ที่ปรึกษาร่วม' : 'อาจารย์ที่ปรึกษาโรงเรียน')], ['สิทธิ์', isMain ? 'เปิดไฟล์ · อนุมัติ · ส่งแก้ไข' : 'เปิดไฟล์และดูประวัติเท่านั้น'], ['สถานะ', 'รออาจารย์ตรวจ'], ['หมายเหตุ', submission.note || '-']],
+      details: [['งานที่ส่ง', submission.workType], ['ผู้ส่ง', submission.studentNames], ['บทบาท', isMain ? 'อาจารย์ที่ปรึกษาหลัก' : (accountMatches_(recipient, project.coAdvisorId) ? 'อาจารย์ที่ปรึกษาร่วม' : 'อาจารย์ที่ปรึกษาโรงเรียน')], ['สิทธิ์', isMain ? 'เปิดไฟล์ · อนุมัติ · ส่งแก้ไข' : 'เปิดไฟล์และดูประวัติเท่านั้น'], ['สถานะ', 'รออาจารย์ตรวจ'], ['หมายเหตุ', submission.note || '-']],
       action: isMain ? 'เปิดงานที่รอตรวจ' : 'ดูไฟล์และประวัติ'
     });
   });
@@ -1125,9 +1125,12 @@ function notifyReviewers_(project, submission) {
 
 function notifyTeammates_(project, submission) {
   var studentIds = split_(project.studentIds);
+  var users = readRows_(SHEETS.users);
+  var mainAdvisor = findUserInList_(users, project.advisorId) || {};
+  var waitingStatus = 'ส่งแล้ว · รอ ' + (mainAdvisor.name || 'อาจารย์ที่ปรึกษาหลัก') + ' ตรวจ';
   var sent = 0;
   var delivered = [];
-  readRows_(SHEETS.users).forEach(function (student) {
+  users.forEach(function (student) {
     var studentId = String(student.studentId || student.userId || '');
     if (studentIds.indexOf(studentId) === -1 || studentId === String(submission.studentId) || !isActive_(student) || !isEmail_(student.email)) return;
     sendProjectEmail_(
@@ -1139,15 +1142,15 @@ function notifyTeammates_(project, submission) {
         (submission.studentNames || 'เพื่อนร่วมกลุ่ม') + ' ส่งงานโครงงานแล้ว',
         'โครงงาน: ' + (project.title || project.projectId),
         'รหัสโครงงาน: ' + project.projectId,
-        'ระยะงาน: ' + submission.workType,
+        'งานที่ส่ง: ' + submission.workType,
         'ส่งเมื่อ: ' + formatThaiDateTime_(new Date(submission.createdAt)),
-        'สถานะ: ส่งแล้ว รออาจารย์ตรวจ',
+        'สถานะ: ' + waitingStatus,
         '',
         'เข้าสู่ระบบเพื่อดูไฟล์และติดตามผลการตรวจได้ที่ https://sciusnu-project.vercel.app/'
       ].join('\n'),
       { badge: 'ส่งงานแล้ว', title: 'เพื่อนร่วมกลุ่มส่งงานแล้ว', greeting: 'เรียน ' + (student.name || 'นักเรียน'),
-        description: (submission.studentNames || 'เพื่อนร่วมกลุ่ม') + ' ส่งไฟล์เรียบร้อยแล้ว คุณสามารถดูสถานะเดียวกันในระบบ', project: project,
-        details: [['ระยะงาน', submission.workType], ['ผู้ส่ง', submission.studentNames], ['ส่งเมื่อ', formatThaiDateTime_(new Date(submission.createdAt))], ['สถานะ', 'ส่งแล้ว รออาจารย์ตรวจ']],
+        description: (submission.studentNames || 'เพื่อนร่วมกลุ่ม') + ' ส่งไฟล์เรียบร้อยแล้ว เปิดดูไฟล์และติดตามผลการตรวจได้ในระบบ', project: project,
+        details: [['งานที่ส่ง', submission.workType], ['ผู้ส่ง', submission.studentNames], ['ส่งเมื่อ', formatThaiDateTime_(new Date(submission.createdAt))], ['สถานะ', waitingStatus]],
         action: 'ดูงานของกลุ่ม' }
     );
     sent += 1;
@@ -1194,7 +1197,7 @@ function notifyStudents_(project, submission, status, note, reviewer) {
     sendProjectEmail_(recipient.email, subject, body, {
       badge: 'ผลการตรวจ', title: 'อาจารย์ตรวจงานแล้ว', greeting: 'เรียน ' + (recipient.name || 'นักเรียน'),
       description: 'ตรวจผลการส่งงานและคำแนะนำจากอาจารย์ที่ปรึกษา', project: project,
-      details: [['ระยะงาน', submission.workType], ['สถานะ', status], ['ผู้ตรวจ', reviewer.name], ['ข้อเสนอแนะ', note || '-']],
+      details: [['งานที่ส่ง', submission.workType], ['สถานะ', status], ['ผู้ตรวจ', reviewer.name], ['ข้อเสนอแนะ', note || '-']],
       action: 'ดูผลการตรวจ'
     });
   });
@@ -1272,7 +1275,7 @@ function runDeadlineNotifications() {
         { badge: 'ก่อนกำหนด ' + daysBefore + ' วัน', title: 'ใกล้ถึงกำหนดส่งงาน',
           greeting: 'เรียน ' + (recipient.name || 'ผู้ใช้งาน'),
           description: 'ระบบช่วยเตือนกำหนดส่งของโครงงานที่ยังไม่ได้รับการอนุมัติ', project: project,
-          details: [['ระยะงาน', stage.title || progress.processId], ['กำหนดส่ง', formatThaiDateTime_(due)], ['สถานะ', 'รอการส่งหรืออนุมัติ']],
+          details: [['งานที่ต้องส่ง', stage.title || progress.processId], ['กำหนดส่ง', formatThaiDateTime_(due)], ['สถานะ', 'รอการส่งหรืออนุมัติ']],
           action: 'ดูรายละเอียดโครงงาน' }
       );
     });

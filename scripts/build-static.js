@@ -48,9 +48,9 @@ vm.createContext(emailContext);
 vm.runInContext(fs.readFileSync(path.join(source, 'Code.gs'), 'utf8'), emailContext);
 emailContext.sendProjectEmail_('friend@example.com', 'ตัวอย่างอีเมล', 'ตัวอย่างข้อความ', {
   badge: 'ส่งงานแล้ว', title: 'เพื่อนร่วมกลุ่มส่งงานแล้ว', greeting: 'เรียน ปัญญ์นิรี กัลยาณพจน์พร',
-  description: 'ณภัทร ใจดี ส่งไฟล์เรียบร้อยแล้ว คุณสามารถดูสถานะเดียวกันในระบบ',
+  description: 'ณภัทร ใจดี ส่งไฟล์เรียบร้อยแล้ว เปิดดูไฟล์และติดตามผลการตรวจได้ในระบบ',
   project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
-  details: [['ระยะงาน', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['สถานะ', 'ส่งแล้ว รออาจารย์ตรวจ']],
+  details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['สถานะ', 'ส่งแล้ว · รอ ดร. ปรียา เมธากุล ตรวจ']],
   action: 'ดูงานของกลุ่ม'
 });
 fs.writeFileSync(path.join(target, 'email-preview.html'), emailPreview, 'utf8');
@@ -65,7 +65,7 @@ for (const [file, role, permission, action] of [
       ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล'
       : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์ สถานะ และประวัติการส่งแก้ไขได้',
     project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
-    details: [['ระยะงาน', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['บทบาท', role], ['สิทธิ์', permission], ['สถานะ', 'รออาจารย์ตรวจ']],
+    details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['บทบาท', role], ['สิทธิ์', permission], ['สถานะ', 'รออาจารย์ตรวจ']],
     action
   });
   fs.writeFileSync(path.join(target, file), emailPreview, 'utf8');
