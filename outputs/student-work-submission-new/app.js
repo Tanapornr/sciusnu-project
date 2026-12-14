@@ -72,8 +72,33 @@ function boot() {
     ? 'โหมดสาธิต · ข้อมูลตัวอย่างในเบราว์เซอร์นี้เท่านั้น | นิสิต 68983244 / 1234 | อาจารย์ advisor@example.com / demo123 | แอดมิน admin@example.com / admin123'
     : '';
   elements.demoNotice.classList.toggle('hidden', !demoMode);
+  if (demoMode) {
+    const preview = document.createElement('a');
+    preview.href = '?demo=1&student=1';
+    preview.className = 'demo-student-link';
+    preview.textContent = 'ดูหน้าต่างนักเรียนและตัวอย่างงานส่งแก้ไขทันที';
+    elements.demoNotice.appendChild(preview);
+  }
 
-  state.auth = getAuth();
+  const studentPreview = REQUESTED_DEMO && new URLSearchParams(window.location.search).get('student') === '1';
+  if (studentPreview) {
+    const store = getDemoStore();
+    const sample = store.submissions.find(item => item.submissionId === 'DEMO-001');
+    if (sample && sample.status === 'ส่งแล้ว') {
+      sample.status = 'ขอแก้ไข';
+      sample.reviewerId = 'advisor@example.com';
+      sample.reviewerName = 'ดร. ปรียา เมธากุล';
+      sample.reviewerNote = 'กรุณาเพิ่มสรุปผลการทดลองและตรวจคำอธิบายรูปก่อนส่งฉบับแก้ไข';
+      sample.updatedAt = new Date().toISOString();
+      setDemoStore(store);
+    }
+    const user = store.users.find(item => item.userId === '68983244');
+    const { password, ...safeUser } = user;
+    state.auth = { token: `demo-student-${Date.now()}`, user: safeUser, provider: 'demo' };
+    saveAuth(state.auth);
+  } else {
+    state.auth = getAuth();
+  }
   bindEvents();
 
   if (hasStoredAuth(state.auth)) {
@@ -2132,6 +2157,11 @@ function hidePasswordModal() {
 
 function logout() {
   clearAuth();
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('student')) {
+    url.searchParams.delete('student');
+    window.history.replaceState({}, '', url);
+  }
   window.location.reload();
 }
 
@@ -2291,7 +2321,6 @@ function setDemoStore(data) {
 }
 
 async function demoApi(action, payload) {
-  await new Promise(resolve => window.setTimeout(resolve, 180));
   const store = getDemoStore();
 
   if (action === 'login') {

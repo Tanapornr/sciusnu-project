@@ -255,6 +255,7 @@ a {
   background: rgba(245, 158, 11, 0.13);
   line-height: 1.6;
 }
+.demo-student-link { display: block; margin-top: .45rem; color: #a53c0f; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
 
 .credential-box {
   overflow: auto;
