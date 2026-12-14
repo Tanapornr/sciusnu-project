@@ -655,7 +655,7 @@ function renderAdvisorNavigation(user, queue) {
   if (!nav) return;
   nav.querySelector('[data-view="overview"]').textContent = isAdvisor ? 'หน้าแรก' : 'ภาพรวม';
   nav.querySelector('[data-view="review"]').innerHTML = isAdvisor
-    ? `<span aria-hidden="true">🔔</span> งานรอตรวจ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
+    ? `งานรอตรวจ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
   for (const [view, label] of [['history', 'ประวัติการตรวจ'], ['settings', 'ตั้งค่าบัญชี']]) {
     let button = nav.querySelector(`[data-view="${view}"]`);
     if (!button) {
@@ -668,18 +668,7 @@ function renderAdvisorNavigation(user, queue) {
     button.textContent = label;
     button.classList.toggle('hidden', !isAdvisor);
   }
-  let bell = document.getElementById('reviewBell');
-  if (!bell) {
-    bell = document.createElement('button');
-    bell.id = 'reviewBell';
-    bell.type = 'button';
-    bell.className = 'review-bell';
-    bell.addEventListener('click', () => switchView('review'));
-    document.querySelector('.topbar')?.appendChild(bell);
-  }
-  bell.hidden = !isAdvisor;
-  bell.innerHTML = `🔔<span class="review-bell-count">${escapeHtml(queue.length)}</span>`;
-  bell.setAttribute('aria-label', `งานรอตรวจ ${queue.length} รายการ`);
+  document.getElementById('reviewBell')?.remove();
   if (isAdvisor) elements.workspaceSubtitle.textContent = 'ติดตามโครงงาน ตรวจงาน และดูผลการส่งแก้ไข';
   elements.reminderButton?.classList.toggle('hidden', isAdvisor);
   const reviewDescription = document.querySelector('#reviewPanel .section-head p');
