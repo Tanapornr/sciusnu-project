@@ -553,6 +553,7 @@ function updateDeadline_(user, payload) {
   var calendarEventId = existing.calendarEventId || '';
   var calendarCreated = false;
   var calendarError = '';
+  var calendarInvitees = studentCalendarRecipients_(project, readRows_(SHEETS.users)).length;
   try {
     calendarEventId = upsertDeadlineCalendarEvent_(project, processId, due, calendarEventId);
     updateRowById_(SHEETS.projectProgress, 'projectProgressId', progressId, { calendarEventId: calendarEventId });
@@ -561,7 +562,7 @@ function updateDeadline_(user, payload) {
     calendarError = error.message || String(error);
   }
   audit_(user.userId, 'updateDeadline', projectId + ' ' + processId + ' ' + due.toISOString());
-  return { projectId: projectId, processId: processId, dueDate: due.toISOString(), calendarEventId: calendarEventId, calendarCreated: calendarCreated, calendarError: calendarError };
+  return { projectId: projectId, processId: processId, dueDate: due.toISOString(), calendarEventId: calendarEventId, calendarCreated: calendarCreated, calendarInvitees: calendarInvitees, calendarError: calendarError };
 }
 
 function installDeadlineAutomation_(user) {
@@ -1152,6 +1153,18 @@ function deadlineRecipients_(project, users) {
   });
 }
 
+function studentCalendarRecipients_(project, users) {
+  var studentIds = split_(project.studentIds);
+  var seen = {};
+  return users.filter(function (user) {
+    var studentId = String(user.studentId || user.userId || '');
+    var email = String(user.email || '').toLowerCase();
+    if (studentIds.indexOf(studentId) === -1 || !isEmail_(email) || !isActive_(user) || seen[email]) return false;
+    seen[email] = true;
+    return true;
+  });
+}
+
 function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) {
   var calendar = CalendarApp.getDefaultCalendar();
   if (!calendar) throw new Error('ไม่พบ Google Calendar หลักของเจ้าของระบบ');
@@ -1163,7 +1176,7 @@ function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) 
   var title = '[' + SETTINGS.appName + '] ' + (stage.title || processId) + ' — ' + (project.projectId || '');
   var start = new Date(due.getTime() - 30 * 60000);
   var end = new Date(due.getTime());
-  var recipients = deadlineRecipients_(project, readRows_(SHEETS.users));
+  var recipients = studentCalendarRecipients_(project, readRows_(SHEETS.users));
   if (event) {
     event.setTitle(title);
     event.setTime(start, end);

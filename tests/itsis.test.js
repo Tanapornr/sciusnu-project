@@ -128,6 +128,7 @@ const deadline = context.updateDeadline_({ role: 'admin', userId: 'admin' }, {
   projectId: projects[0].projectId, processId: 'progress_1', dueDate: dueIn(7)
 });
 assert.equal(deadline.calendarCreated, false);
+assert.equal(deadline.calendarInvitees, 1);
 assert.equal(savedDeadline.dueDate, deadline.dueDate);
 context.upsertDeadlineCalendarEvent_ = realCalendarUpsert;
 let calendarOptions = null;
@@ -139,6 +140,7 @@ context.CalendarApp = { getDefaultCalendar: () => ({
 }) };
 assert.equal(context.upsertDeadlineCalendarEvent_(projects[0], 'progress_1', new Date(dueIn(7)), ''), 'calendar-event-1');
 assert.equal(calendarOptions.guests, 'one@nu.ac.th');
+assert.equal(calendarOptions.sendInvites, true);
 context.requireUser_ = () => ({ role: 'student', userId: '111' });
 assert.throws(() => context.route_({ action: 'createRequest', token: 'ignored', payload: {} }), /ไม่พบคำสั่ง/);
 

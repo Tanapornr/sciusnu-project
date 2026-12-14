@@ -485,7 +485,10 @@ async function handleUpdateDeadline(event) {
       processId: elements.deadlineStage.value,
       dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
-    toast(isDemoMode() ? 'โหมดสาธิต: บันทึกกำหนดส่งตัวอย่างแล้ว (ไม่สร้างกิจกรรมจริง)' : (result.calendarCreated ? 'บันทึกกำหนดส่งและสร้างกิจกรรมใน Google Calendar แล้ว' : 'บันทึกกำหนดส่งแล้ว แต่ Google Calendar ยังรออนุญาตจากเจ้าของระบบ'), !isDemoMode() && !result.calendarCreated);
+    const calendarMessage = result.calendarCreated
+      ? (result.calendarInvitees > 0 ? `บันทึกวันส่งและส่งคำเชิญ Calendar ไปยังอีเมลนิสิต ${result.calendarInvitees} คนแล้ว` : 'บันทึกวันส่งใน Calendar แล้ว ยังไม่ส่งคำเชิญเพราะไม่มีอีเมลนิสิต')
+      : `บันทึกวันส่งแล้ว แต่สร้างกิจกรรม Calendar ไม่สำเร็จ: ${result.calendarError || 'ตรวจสิทธิ์บัญชี Google'}`;
+    toast(isDemoMode() ? 'โหมดสาธิต: บันทึกกำหนดส่งตัวอย่างแล้ว (ไม่สร้างกิจกรรมจริง)' : calendarMessage, !isDemoMode() && !result.calendarCreated);
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
@@ -557,6 +560,7 @@ function render() {
   } else {
     renderStats(data.stats || deriveStats(projects, submissions, queue));
     renderNotificationSummary(data.notificationSummary);
+    if (user.role === 'admin') renderAdminOverview(data);
     renderProjects(projects);
     renderSubmissions(submissions);
     renderAdvisorOverview(user, projects, queue);
@@ -824,6 +828,37 @@ function renderNotificationSummary(summary) {
   `;
 }
 
+function renderAdminOverview(data) {
+  const target = document.getElementById('adminOverview');
+  if (!target) return;
+  const projects = data.projects || [];
+  const missing = projects.filter(project => {
+    const step = project.progressCurrent || {};
+    return step.processId && ['not_started', 'in_progress'].includes(step.status);
+  });
+  const studentIds = new Set(missing.flatMap(project => splitValues(project.studentIds)));
+  const summary = data.notificationSummary || {};
+  const missingEmails = new Set(projects.flatMap(project => project.students || []).filter(student => !student.email).map(student => student.studentId)).size;
+  target.innerHTML = `
+    <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน</h2><p>ข้อมูลจากโครงงานและบันทึกการแจ้งเตือนใน Google Sheets</p></div></div>
+    <div class="admin-metrics">
+      <div><small>ส่งแจ้งเตือนแล้ว</small><strong>${escapeHtml(summary.people || 0)}</strong><span>ผู้รับไม่ซ้ำ · ${escapeHtml(summary.deliveries || 0)} อีเมล</span></div>
+      <div><small>ยังไม่ได้ส่งงานระยะปัจจุบัน</small><strong>${studentIds.size}</strong><span>${missing.length} โครงงาน</span></div>
+      <div><small>ยังไม่มีอีเมลในข้อมูลโครงงาน</small><strong>${missingEmails}</strong><span>ต้องเติมอีเมล NU ก่อนส่งคำเชิญ</span></div>
+    </div>
+    <h3>โครงงานที่ยังไม่ได้ส่งงานระยะปัจจุบัน</h3>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>รหัสโครงงาน</th><th>โครงงาน</th><th>งานที่ต้องส่ง</th><th>นิสิต</th><th>กำหนดส่ง</th></tr></thead><tbody>
+      ${missing.map(project => `<tr><td><strong>${escapeHtml(project.projectId)}</strong></td><td>${escapeHtml(project.title || '-')}</td><td>${escapeHtml(project.progressCurrent.title || '-')}</td><td>${escapeHtml((project.students || []).map(student => student.name).join(', ') || project.studentNames || '-')}</td><td>${escapeHtml(project.progressCurrent.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด')}</td></tr>`).join('') || '<tr><td colspan="5">ไม่มีโครงงานที่รอส่ง</td></tr>'}
+    </tbody></table></div>
+    <details class="agent-code"><summary>ดูตัวอย่างโค้ด Agent แจ้งเตือน 7 และ 3 วัน</summary><p>โค้ดจริงอยู่ใน <code>Code.gs → runDeadlineNotifications()</code> Agent ตรวจวันและส่งอีเมลเท่านั้น อาจารย์เป็นผู้อนุมัติงาน</p><pre><code>if (['approved', 'completed'].includes(progress.status)) return;
+if (![7, 3].includes(daysBefore)) return;
+if (sentIds[notificationId]) return;
+const recipients = deadlineRecipients_(project, users);
+recipients.forEach(person => MailApp.sendEmail(person.email, subject, body));
+appendRow_(SHEETS.deadlineNotifications, { notificationId, recipients, sentAt });</code></pre></details>
+  `;
+}
+
 function renderStudentDashboard(data) {
   const user = data.user || state.auth.user || {};
   const projects = data.projects || [];
@@ -873,7 +908,7 @@ function renderStudentDashboard(data) {
     stageList.id = 'studentStageList';
     submitPanel.prepend(stageList);
   }
-  if (stageList) stageList.innerHTML = studentSubmissionTable(submissions, project);
+  if (stageList) stageList.innerHTML = studentSubmissionTable(submissions, project) + studentCalendarPanel(project);
 }
 
 function studentHomePeople(project, user) {
@@ -1307,12 +1342,12 @@ async function copyText(value, successMessage) {
 }
 
 function studentCalendarPanel(project) {
-  const items = studentScheduleItems(project);
+  const items = studentScheduleItems(project).filter(item => item.date);
   return `
     <article class="student-card student-calendar-card">
       <div class="student-card-head inline">
         <h2>ปฏิทินกำหนดการ</h2>
-        <button type="button">ดูทั้งหมด</button>
+        <small>กดเพิ่มลง Google Calendar ของฉัน</small>
       </div>
       <div class="student-calendar-list">
         ${items.map(item => {
@@ -1327,12 +1362,26 @@ function studentCalendarPanel(project) {
                 <strong>${escapeHtml(item.title)}</strong>
                 <small>${escapeHtml(parts.label)}</small>
               </div>
+              <a class="calendar-save-link" href="${escapeAttribute(studentCalendarUrl(project, item))}" target="_blank" rel="noopener">เพิ่มลงปฏิทิน</a>
             </div>
           `;
-        }).join('')}
+        }).join('') || '<p>แอดมินยังไม่ได้กำหนดวันส่ง</p>'}
       </div>
     </article>
   `;
+}
+
+function studentCalendarUrl(project, item) {
+  const end = item.date;
+  const start = new Date(end.getTime() - 30 * 60000);
+  const stamp = date => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${item.title} — ${project.projectId || ''}`,
+    dates: `${stamp(start)}/${stamp(end)}`,
+    details: `โครงงาน: ${project.title || project.projectId || ''}\nกำหนดส่ง: ${formatDate(end)}`
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
 function studentSubmissionTable(submissions, project) {

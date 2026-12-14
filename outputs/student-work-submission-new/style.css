@@ -4561,5 +4561,22 @@ body, button, input, select, textarea, table {
 .student-page #historyPanel .panel-card, .student-page #settingsPanel .panel-card { border-radius: 20px; }
 @media (max-width: 760px) { .student-home-bottom, .student-home-people { grid-template-columns: 1fr; } .student-home-metrics { gap: .5rem; } .student-home-metrics article { display: grid; padding: .9rem; } .student-page .student-greeting { align-items: start; } .student-home-id { display: none; } }
 .settings-password { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid #e4e1de; }
+.admin-overview { margin-bottom: 1rem; }
+.admin-metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .8rem; margin: 1.3rem 0 1.5rem; }
+.admin-metrics > div { display: grid; gap: .3rem; padding: 1.1rem; border: 1px solid #eadfd8; border-radius: 17px; background: #fffaf7; }
+.admin-metrics small { color: #8a4729; font-weight: 800; }
+.admin-metrics strong { color: #d45117; font-size: 2.2rem; line-height: 1.1; }
+.admin-metrics span { color: #6c6966; font-size: .84rem; }
+.admin-table-wrap { overflow-x: auto; border: 1px solid #e8e1dc; border-radius: 14px; }
+.admin-table { width: 100%; border-collapse: collapse; }
+.admin-table th, .admin-table td { padding: .8rem; border-bottom: 1px solid #ebe6e2; text-align: left; vertical-align: top; }
+.admin-table th { background: #f8f4f1; color: #5e5149; font-size: .8rem; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.agent-code { margin-top: 1.5rem; padding: 1rem; border: 1px solid #eadfd8; border-radius: 14px; background: #fffaf7; }
+.agent-code summary { color: #b84717; font-weight: 800; cursor: pointer; }
+.agent-code pre { overflow-x: auto; padding: 1rem; border-radius: 10px; background: #25282b; color: #f9f6f2; font-size: .8rem; }
+.calendar-save-link { color: #bd4815; font-size: .8rem; font-weight: 800; white-space: nowrap; }
+.student-calendar-item { grid-template-columns: 52px minmax(0,1fr) auto; }
+@media (max-width: 760px) { .admin-metrics { grid-template-columns: 1fr; } .student-calendar-item { grid-template-columns: 52px minmax(0,1fr); } .calendar-save-link { grid-column: 2; } }
 .settings-password p { margin: .2rem 0 0; color: #666; }
 @media (max-width: 680px) { .settings-form { grid-template-columns: 1fr; } .settings-password { align-items: start; flex-direction: column; } }
