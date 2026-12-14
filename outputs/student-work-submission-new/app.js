@@ -333,9 +333,10 @@ async function loadDashboard(options = {}) {
     return true;
   } catch (error) {
     if (options.restore || isAuthError(error)) {
+      console.error('Dashboard load failed:', error);
       clearAuth();
       showLogin();
-      toast('เซสชันหมดอายุหรือโหลดข้อมูลไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่', true);
+      toast(isDemoMode() ? `โหลดข้อมูลสาธิตไม่สำเร็จ: ${error.message}` : 'เซสชันหมดอายุหรือโหลดข้อมูลไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่', true);
       return false;
     }
     toast(error.message, true);
