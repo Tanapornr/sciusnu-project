@@ -281,6 +281,7 @@ function notificationSummary_(rows, projectIds) {
       projectId: String(row.projectId || ''),
       processId: String(row.processId || ''),
       daysBefore: Number(row.daysBefore) || 0,
+      kind: String(row.notificationId || '').indexOf('submission-teammate|') === 0 ? 'teammate' : (String(row.notificationId || '').indexOf('submission-review|') === 0 ? 'review' : 'deadline'),
       sentAt: String(row.sentAt || ''),
       recipients: recipients
     };
@@ -1057,11 +1058,13 @@ function notifyReviewers_(project, submission) {
   recipients.forEach(function (recipient) {
     MailApp.sendEmail(recipient.email, subject, body);
   });
+  recordSubmissionEmail_(project, submission, 'review', recipients);
 }
 
 function notifyTeammates_(project, submission) {
   var studentIds = split_(project.studentIds);
   var sent = 0;
+  var delivered = [];
   readRows_(SHEETS.users).forEach(function (student) {
     var studentId = String(student.studentId || student.userId || '');
     if (studentIds.indexOf(studentId) === -1 || studentId === String(submission.studentId) || !isActive_(student) || !isEmail_(student.email)) return;
@@ -1082,9 +1085,24 @@ function notifyTeammates_(project, submission) {
       ].join('\n')
     );
     sent += 1;
+    delivered.push(student);
   });
+  recordSubmissionEmail_(project, submission, 'teammate', delivered);
   audit_('system', 'notifyTeammates', submission.submissionId + ' | sent=' + sent);
   return sent;
+}
+
+function recordSubmissionEmail_(project, submission, audience, recipients) {
+  if (!recipients.length) return;
+  appendRow_(SHEETS.deadlineNotifications, {
+    notificationId: 'submission-' + audience + '|' + submission.submissionId,
+    projectId: project.projectId,
+    processId: submission.stageId,
+    daysBefore: '',
+    dueDate: '',
+    recipients: recipients.map(function (item) { return item.email; }).join(', '),
+    sentAt: new Date().toISOString()
+  });
 }
 
 function notifyStudents_(project, submission, status, note, reviewer) {

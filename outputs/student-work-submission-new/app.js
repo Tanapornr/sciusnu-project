@@ -888,7 +888,7 @@ function renderNotificationSummary(summary, projects = []) {
       const teacherCount = recipients.filter(person => person.role.startsWith('อาจารย์')).length;
       return `
       <article class="notification-card">
-        <div class="notification-card-top"><span class="notification-day">ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน</span><span class="notification-sent">ส่งแล้ว</span></div>
+        <div class="notification-card-top"><span class="notification-day">${item.kind === 'teammate' ? 'แจ้งเพื่อนร่วมกลุ่ม' : item.kind === 'review' ? 'แจ้งอาจารย์ตรวจงาน' : `ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน`}</span><span class="notification-sent">${isDemoMode() ? 'ตัวอย่าง' : 'ส่งแล้ว'}</span></div>
         <strong>${escapeHtml(project.title || item.projectId || '-')}</strong>
         <small>${escapeHtml(item.projectId || '-')} · ${escapeHtml(stageTitles[item.processId] || item.processId || '-')}</small>
         <div class="notification-audience"><span>นักเรียน ${studentCount} คน</span><span>อาจารย์ ${teacherCount} คน</span></div>
@@ -2544,8 +2544,10 @@ function getDemoStore() {
       { submissionId: 'DEMO-003', projectId: 'SSC13-SE-02', stageId: 'proposal', version: 1, studentId: '68980004', studentNames: 'นักเรียนตัวอย่าง สี่', title: 'โครงร่างตัวอย่าง', workType: 'ข้อเสนอโครงงาน', fileUrl: 'demo-project.pdf', status: 'ส่งแล้ว', createdAt: now, updatedAt: now }
     ],
     notifications: [
-      { projectId: 'PF-001', processId: 'progress_1', daysBefore: 7, sentAt: now, recipients: ['student@example.com', 'friend@example.com', 'advisor@example.com', 'coadvisor@example.com'] },
-      { projectId: 'SSC13-SE-02', processId: 'progress_1', daysBefore: 3, sentAt: now, recipients: ['sample3@example.com', 'sample4@example.com', 'advisor@example.com'] }
+      { projectId: 'PF-001', processId: 'progress_1', daysBefore: 7, kind: 'deadline', sentAt: now, recipients: ['student@example.com', 'friend@example.com', 'advisor@example.com', 'coadvisor@example.com'] },
+      { projectId: 'SSC13-SE-02', processId: 'progress_1', daysBefore: 3, kind: 'deadline', sentAt: now, recipients: ['sample3@example.com', 'sample4@example.com', 'advisor@example.com'] },
+      { projectId: 'PF-001', processId: 'progress_1', kind: 'teammate', sentAt: now, recipients: ['friend@example.com'] },
+      { projectId: 'PF-001', processId: 'progress_1', kind: 'review', sentAt: now, recipients: ['advisor@example.com'] }
     ]
   };
   addDemoReviewHistory(data);
@@ -2556,6 +2558,7 @@ function getDemoStore() {
 
 function addDemoTeacherRecipients(data) {
   let changed = false;
+  data.notifications = data.notifications || [];
   for (const item of data.notifications || []) {
     const sample = item.projectId === 'PF-001' && item.processId === 'progress_1' && item.daysBefore === 7
       ? ['advisor@example.com', 'coadvisor@example.com']
@@ -2566,6 +2569,12 @@ function addDemoTeacherRecipients(data) {
         item.recipients = [...(item.recipients || []), email];
         changed = true;
       }
+    }
+  }
+  for (const [kind, email] of [['teammate', 'friend@example.com'], ['review', 'advisor@example.com']]) {
+    if (!data.notifications.some(item => item.projectId === 'PF-001' && item.processId === 'progress_1' && item.kind === kind)) {
+      data.notifications.push({ projectId: 'PF-001', processId: 'progress_1', kind, sentAt: new Date().toISOString(), recipients: [email] });
+      changed = true;
     }
   }
   return changed;
@@ -2699,8 +2708,14 @@ async function demoApi(action, payload) {
       createdAt: now,
       updatedAt: now
     });
+    const teammateEmails = splitValues(project.studentIds)
+      .filter(id => id !== (state.auth.user.studentId || state.auth.user.userId))
+      .map(id => findDemoUser(store, id)?.email).filter(Boolean);
+    if (teammateEmails.length) store.notifications.unshift({ projectId: project.projectId, processId: stageId, kind: 'teammate', sentAt: now, recipients: teammateEmails });
+    const advisorEmail = findDemoUser(store, project.advisorId)?.email;
+    if (advisorEmail) store.notifications.unshift({ projectId: project.projectId, processId: stageId, kind: 'review', sentAt: now, recipients: [advisorEmail] });
     setDemoStore(store);
-    return { ok: true };
+    return { ok: true, teammateEmailsSent: 0 };
   }
 
   if (action === 'reviewSubmission') {

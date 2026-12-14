@@ -119,6 +119,7 @@ for (const studentId of ['111', '222']) {
 assert.equal(emails.length, 1, 'only the teammate with an email receives a submission notice');
 assert.equal(emails[0].email, 'one@nu.ac.th');
 assert.match(emails[0].subject, /เพื่อนร่วมกลุ่มส่งงานแล้ว/);
+assert.equal(context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']).recent[0].kind, 'teammate');
 assert.throws(() => context.submitWork_({ role: 'student', studentId: '999', userId: '999' }, {
   projectId: projects[0].projectId, workType: 'รายงานความก้าวหน้า', fileData: 'pdf'
 }), /ไม่ได้อยู่ในโครงงาน/);
