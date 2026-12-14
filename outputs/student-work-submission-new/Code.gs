@@ -899,11 +899,26 @@ function storeSubmissionFile_(project, payload, user) {
   var blob = Utilities.newBlob(bytes, 'application/pdf', safeName);
   var file = stageFolder.createFile(blob);
   file.setDescription('Project ' + project.projectId + ' | version ' + payload.version + ' | uploaded by ' + user.userId + ' via ' + SETTINGS.appName);
+  grantSubmissionViewers_(file, project);
   return {
     id: file.getId(),
     name: file.getName(),
     url: file.getUrl()
   };
+}
+
+function grantSubmissionViewers_(file, project) {
+  var studentIds = split_(project.studentIds);
+  var advisorIds = [project.advisorId, project.coAdvisorId, project.schoolAdvisorId].filter(Boolean);
+  var seen = {};
+  readRows_(SHEETS.users).forEach(function (person) {
+    var key = String(person.studentId || person.userId || '');
+    var included = studentIds.indexOf(key) !== -1 || advisorIds.some(function (id) { return accountMatches_(person, id); });
+    var email = String(person.email || '').toLowerCase();
+    if (!included || !isActive_(person) || !isEmail_(email) || seen[email]) return;
+    seen[email] = true;
+    try { file.addViewer(email); } catch (error) { audit_('system', 'fileViewerFailed', project.projectId + ' | ' + email + ' | ' + String(error)); }
+  });
 }
 
 var SUBMISSION_FOLDERS = {
@@ -1075,9 +1090,14 @@ function sendProjectEmail_(to, subject, body, card) {
 
 function notifyReviewers_(project, submission) {
   var users = readRows_(SHEETS.users);
-  var reviewerIds = [project.advisorId].filter(Boolean);
+  var reviewerIds = [project.advisorId, project.coAdvisorId, project.schoolAdvisorId].filter(Boolean);
+  var seen = {};
   var recipients = users.filter(function (user) {
-    return (reviewerIds.indexOf(user.userId) !== -1 || reviewerIds.indexOf(user.email) !== -1) && isEmail_(user.email);
+    var matches = reviewerIds.some(function (id) { return accountMatches_(user, id); });
+    var key = String(user.email || '').toLowerCase();
+    if (!matches || !isActive_(user) || !isEmail_(user.email) || seen[key]) return false;
+    seen[key] = true;
+    return true;
   });
   var subject = '[' + SETTINGS.appName + '] มีงานใหม่รอตรวจ: ' + submission.title;
   var body = [
@@ -1092,11 +1112,12 @@ function notifyReviewers_(project, submission) {
   ].join('\n');
 
   recipients.forEach(function (recipient) {
+    var isMain = accountMatches_(recipient, project.advisorId);
     sendProjectEmail_(recipient.email, subject, body, {
       badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียน ' + (recipient.name || 'อาจารย์'),
-      description: 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล', project: project,
-      details: [['ระยะงาน', submission.workType], ['ผู้ส่ง', submission.studentNames], ['สถานะ', 'รออาจารย์ตรวจ'], ['หมายเหตุ', submission.note || '-']],
-      action: 'เปิดงานที่รอตรวจ'
+      description: isMain ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล' : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์ สถานะ และประวัติการส่งแก้ไขได้', project: project,
+      details: [['ระยะงาน', submission.workType], ['ผู้ส่ง', submission.studentNames], ['บทบาท', isMain ? 'อาจารย์ที่ปรึกษาหลัก' : (accountMatches_(recipient, project.coAdvisorId) ? 'อาจารย์ที่ปรึกษาร่วม' : 'อาจารย์ที่ปรึกษาโรงเรียน')], ['สิทธิ์', isMain ? 'เปิดไฟล์ · อนุมัติ · ส่งแก้ไข' : 'เปิดไฟล์และดูประวัติเท่านั้น'], ['สถานะ', 'รออาจารย์ตรวจ'], ['หมายเหตุ', submission.note || '-']],
+      action: isMain ? 'เปิดงานที่รอตรวจ' : 'ดูไฟล์และประวัติ'
     });
   });
   recordSubmissionEmail_(project, submission, 'review', recipients);

@@ -560,6 +560,9 @@ function render() {
   const projects = data.projects || [];
   const submissions = data.submissions || [];
   const queue = data.reviewQueue || [];
+  const visiblePending = ['advisor', 'co_advisor', 'school_advisor'].includes(user.role)
+    ? latestSubmissions(submissions).filter(item => item.canViewFile !== false && ['ส่งแล้ว', 'รอตรวจ'].includes(item.status))
+    : queue;
 
   elements.roleBadge.textContent = roleText[user.role] || user.role;
   elements.workspaceTitle.textContent = `สวัสดี ${user.name}`;
@@ -570,7 +573,7 @@ function render() {
     : (user.email || user.userId || '-');
   renderProfileShell(user, projects);
   applyStudentShell(user.role);
-  renderAdvisorNavigation(user, queue);
+  renderAdvisorNavigation(user, visiblePending);
 
   if (user.role === 'student') {
     renderStudentDashboard(data);
@@ -583,11 +586,11 @@ function render() {
     if (user.role === 'admin') renderAdminOverview(data);
     renderProjects(projects);
     renderSubmissions(submissions, projects);
-    renderAdvisorOverview(user, projects, queue);
+    renderAdvisorOverview(user, projects, visiblePending);
     renderAdvisorHistory(user, submissions);
     renderAccountSettings(user);
   }
-  renderReviewQueue(queue);
+  renderReviewQueue(visiblePending);
   renderSubmitOptions(projects);
   organizeAdminPanels();
   renderDeadlineOptions(projects);
@@ -739,8 +742,9 @@ function renderAdvisorOverview(user, projects, queue) {
     overview.insertBefore(focus, elements.statsGrid);
   }
   const count = queue.length;
+  const actionable = queue.filter(item => item.canReview).length;
   focus.innerHTML = count ? `
-    <div><span>สิ่งที่ต้องทำ</span><strong>งานรอตรวจ ${escapeHtml(count)} รายการ</strong><p>เปิดไฟล์ล่าสุด แล้วตัดสินใจได้จากหน้าแรก</p></div>
+    <div><span>${actionable ? 'สิ่งที่ต้องทำ' : 'งานใหม่ในโครงงานที่ดูแล'}</span><strong>${actionable ? `งานรอตรวจ ${escapeHtml(actionable)} รายการ` : `งานส่งใหม่ ${escapeHtml(count)} รายการ`}</strong><p>${actionable ? 'เปิดไฟล์ล่าสุด แล้วอนุมัติหรือส่งแก้ไขได้จากหน้าแรก' : 'เปิดไฟล์ ดูสถานะ และอ่านประวัติการส่งแก้ไขได้'}</p></div>
   ` : `
     <div><span>สถานะวันนี้</span><strong>ยังไม่มีงานที่ต้องตรวจ</strong><p>ดูสถานะและไฟล์ของ ${escapeHtml(projects.length)} โครงงานที่ดูแลได้ด้านล่าง</p></div>
   `;
@@ -751,7 +755,7 @@ function renderAdvisorOverview(user, projects, queue) {
     homeQueue.className = 'advisor-home-queue';
     focus.after(homeQueue);
   }
-  homeQueue.innerHTML = count ? `<div class="advisor-home-queue-head"><h2>ตรวจงานที่รออยู่</h2><span>${escapeHtml(count)} รายการ</span></div><div class="review-grid">${queue.map(reviewCardMarkup).join('')}</div>` : '';
+  homeQueue.innerHTML = count ? `<div class="advisor-home-queue-head"><h2>งานส่งใหม่ในโครงงานที่ดูแล</h2><span>${escapeHtml(count)} รายการ</span></div><div class="review-grid">${queue.map(reviewCardMarkup).join('')}</div>` : '';
   homeQueue.hidden = !count;
   let more = document.getElementById('advisorMore');
   if (!more) {
@@ -773,7 +777,7 @@ function renderAdvisorNavigation(user, queue) {
   if (!nav) return;
   nav.querySelector('[data-view="overview"]').textContent = 'หน้าแรก';
   nav.querySelector('[data-view="review"]').innerHTML = isAdvisor
-    ? `งานรอตรวจ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
+    ? `งานส่งใหม่ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
   for (const [view, label] of [['history', user.role === 'student' ? 'ประวัติส่งคืนแก้ไข' : 'ประวัติการตรวจ'], ['settings', 'ตั้งค่าบัญชี']]) {
     let button = nav.querySelector(`[data-view="${view}"]`);
     if (!button) {
@@ -790,7 +794,7 @@ function renderAdvisorNavigation(user, queue) {
   if (isAdvisor) elements.workspaceSubtitle.textContent = 'ติดตามโครงงาน ตรวจงาน และดูผลการส่งแก้ไข';
   elements.reminderButton?.classList.toggle('hidden', isAdvisor);
   const reviewDescription = document.querySelector('#reviewPanel .section-head p');
-  if (reviewDescription && isAdvisor) reviewDescription.textContent = 'เปิดไฟล์ล่าสุด แล้วอนุมัติหรือส่งกลับให้แก้ไข';
+  if (reviewDescription && isAdvisor) reviewDescription.textContent = 'เปิดไฟล์ล่าสุดและดูสถานะ · ที่ปรึกษาหลักจึงอนุมัติหรือส่งกลับให้แก้ไขได้';
 }
 
 function ensureAdvisorPanel(id, title) {
@@ -874,7 +878,7 @@ function renderNotificationSummary(summary, projects = []) {
       <div><span>ก่อนกำหนด 7 วัน</span><strong>${escapeHtml(data.sevenDays || 0)}</strong><small>ฉบับ</small></div>
       <div><span>ก่อนกำหนด 3 วัน</span><strong>${escapeHtml(data.threeDays || 0)}</strong><small>ฉบับ</small></div>
     </div>
-    <details class="notification-template"><summary>ดูตัวอย่างอีเมลเมื่อเพื่อนร่วมกลุ่มส่งงาน</summary><div><strong>หัวข้อ: [ProjectFlow] เพื่อนร่วมกลุ่มส่งงานแล้ว: รายงานความก้าวหน้า</strong><p>เรียน สมาชิกในกลุ่ม<br>ณภัทร ใจดี ส่งงานโครงงานแล้ว<br>โครงงาน: ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT<br>ระยะงาน: รายงานความก้าวหน้า<br>สถานะ: ส่งแล้ว รออาจารย์ตรวจ<br>เข้าสู่ระบบเพื่อดูไฟล์และติดตามผลการตรวจ</p><a href="email-preview.html" target="_blank" rel="noopener">เปิดดูตัวอย่างอีเมลแบบการ์ด →</a><small>ตัวอย่างข้อความ · อีเมลจริงจะส่งเฉพาะเพื่อนร่วมกลุ่มที่มีที่อยู่อีเมลในระบบ</small></div></details>
+    <details class="notification-template"><summary>ดูตัวอย่างอีเมลแจ้งงานใหม่ตามบทบาท</summary><div><p>ตัวอย่างการ์ดอีเมลเมื่อมีนักเรียนส่งงาน</p><a href="email-preview-main-advisor.html" target="_blank" rel="noopener">อาจารย์ที่ปรึกษาหลัก →</a><br><a href="email-preview-co-advisor.html" target="_blank" rel="noopener">อาจารย์ที่ปรึกษาร่วม →</a><br><a href="email-preview-school-advisor.html" target="_blank" rel="noopener">อาจารย์ที่ปรึกษาโรงเรียน →</a><br><a href="email-preview.html" target="_blank" rel="noopener">เพื่อนร่วมกลุ่ม →</a><small>ข้อมูลตัวอย่าง · อีเมลจริงส่งเฉพาะบัญชีที่มีที่อยู่อีเมลในระบบ</small></div></details>
     <div class="notification-history-head"><h3>ประวัติการแจ้งเตือนทั้งหมด</h3><span>${escapeHtml(recent.length)} รายการ</span></div>
     ${recent.length ? `<div class="notification-card-grid">${recent.map(item => {
       const project = projectMap[item.projectId] || {};
@@ -1930,7 +1934,7 @@ function displaySubmissionStatus(status) {
 }
 
 function renderReviewQueue(queue) {
-  queue = latestSubmissions(queue).filter(item => item.canReview);
+  queue = latestSubmissions(queue).filter(item => item.canViewFile !== false);
   if (!queue.length) {
     elements.reviewQueue.innerHTML = emptyState('ไม่มีงานรอตรวจตอนนี้ สงบเหมือนโต๊ะทำงานก่อนเปิดเทอม');
     return;
@@ -1952,10 +1956,11 @@ function reviewCardMarkup(item) {
       <p>${escapeHtml(item.note || 'ไม่มีหมายเหตุจากนักเรียน')}</p>
       <div class="review-actions">
         ${item.canViewFile !== false && item.fileUrl ? `<a class="mini-button link" href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์</a>` : ''}
+        <button type="button" class="mini-button link" data-switch-view="history">ดูประวัติการส่งแก้ไข</button>
         ${item.canReview !== false ? `
           <button type="button" class="mini-button approve" data-review-action="อนุมัติ">อนุมัติงาน</button>
           <button type="button" class="mini-button revise" data-review-action="ขอแก้ไข">ส่งกลับให้แก้ไข</button>
-        ` : `<span class="review-status-only">ดูสถานะได้เท่านั้น</span>`}
+        ` : `<span class="review-status-only">ดูได้อย่างเดียว</span>`}
       </div>
       ${item.canReview !== false ? `<form class="review-decision-form" data-submission-id="${escapeAttribute(item.submissionId)}" hidden>
         <strong class="review-decision-title"></strong>
@@ -2083,9 +2088,7 @@ function stageWorkType(processId) {
 
 function applyRoleVisibility(role) {
   const isStudent = role === 'student';
-  const isReviewer = ['advisor', 'co_advisor'].includes(role) && (state.dashboard?.projects || []).some(project =>
-    [state.auth?.user?.userId, state.auth?.user?.email].filter(Boolean).includes(project.advisorId)
-  );
+  const isReviewer = ['advisor', 'co_advisor', 'school_advisor'].includes(role);
   const isAdmin = role === 'admin';
 
   document.querySelector('[data-view="submit"]').classList.toggle('hidden', !isStudent);

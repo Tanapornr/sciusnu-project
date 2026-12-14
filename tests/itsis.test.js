@@ -95,6 +95,20 @@ assert.equal(context.runDeadlineNotifications().sent, 0);
 
 rows.Projects[0].status = 'กำลังดำเนินการ';
 rows.ProjectProgress[0].dueDate = '';
+rows.Projects[0].schoolAdvisorId = 'teacher-school';
+rows.Users[2].email = 'main@nu.ac.th';
+rows.Users.push(
+  { userId: 'teacher-b', name: 'อาจารย์ร่วม', email: 'co@nu.ac.th', active: 'TRUE' },
+  { userId: 'teacher-school', name: 'อาจารย์โรงเรียน', email: 'school@nu.ac.th', active: 'TRUE' }
+);
+emails.length = 0;
+context.notifyReviewers_(projects[0], { submissionId: 'sample-review', stageId: 'progress_1', title: 'ทดลอง', workType: 'รายงานความก้าวหน้า', studentNames: 'นักเรียนหนึ่ง', fileUrl: 'https://drive.google.com/example' });
+assert.deepEqual(emails.map(item => item.email).sort(), ['co@nu.ac.th', 'main@nu.ac.th', 'school@nu.ac.th']);
+assert.match(emails.find(item => item.email === 'main@nu.ac.th').htmlBody, /อนุมัติ/);
+assert.match(emails.find(item => item.email === 'co@nu.ac.th').htmlBody, /ดูประวัติ|ดูไฟล์และประวัติ/);
+const viewers = [];
+context.grantSubmissionViewers_({ addViewer: email => viewers.push(email) }, projects[0]);
+assert.deepEqual(viewers.sort(), ['co@nu.ac.th', 'main@nu.ac.th', 'one@nu.ac.th', 'school@nu.ac.th']);
 context.validatePdfPayload_ = () => {};
 context.storeSubmissionFile_ = () => ({ url: 'https://drive.google.com/file/test', name: 'test.pdf', id: 'file-1' });
 context.markProjectProgressFromSubmission_ = () => {};
@@ -125,7 +139,7 @@ assert.match(emails[0].htmlBody, /ระบบติดตามโครงง�
 assert.match(emails[0].htmlBody, /เปิดระบบ|ดูงานของกลุ่ม/);
 assert.match(emails[0].body, /ส่งงานโครงงานแล้ว/);
 assert.equal(context.emailEscape_('<script>'), '&lt;script&gt;');
-assert.equal(context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']).recent[0].kind, 'teammate');
+assert.equal(context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']).recent.some(item => item.kind === 'teammate'), true);
 assert.throws(() => context.submitWork_({ role: 'student', studentId: '999', userId: '999' }, {
   projectId: projects[0].projectId, workType: 'รายงานความก้าวหน้า', fileData: 'pdf'
 }), /ไม่ได้อยู่ในโครงงาน/);

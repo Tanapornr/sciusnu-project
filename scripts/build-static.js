@@ -54,6 +54,22 @@ emailContext.sendProjectEmail_('friend@example.com', 'ตัวอย่าง�
   action: 'ดูงานของกลุ่ม'
 });
 fs.writeFileSync(path.join(target, 'email-preview.html'), emailPreview, 'utf8');
+for (const [file, role, permission, action] of [
+  ['email-preview-main-advisor.html', 'อาจารย์ที่ปรึกษาหลัก', 'เปิดไฟล์ · อนุมัติ · ส่งแก้ไข', 'เปิดงานที่รอตรวจ'],
+  ['email-preview-co-advisor.html', 'อาจารย์ที่ปรึกษาร่วม', 'เปิดไฟล์และดูประวัติเท่านั้น', 'ดูไฟล์และประวัติ'],
+  ['email-preview-school-advisor.html', 'อาจารย์ที่ปรึกษาโรงเรียน', 'เปิดไฟล์และดูประวัติเท่านั้น', 'ดูไฟล์และประวัติ']
+]) {
+  emailContext.sendProjectEmail_('advisor@example.com', 'ตัวอย่างอีเมล', 'ตัวอย่างข้อความ', {
+    badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียนอาจารย์',
+    description: role === 'อาจารย์ที่ปรึกษาหลัก'
+      ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล'
+      : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์ สถานะ และประวัติการส่งแก้ไขได้',
+    project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
+    details: [['ระยะงาน', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['บทบาท', role], ['สิทธิ์', permission], ['สถานะ', 'รออาจารย์ตรวจ']],
+    action
+  });
+  fs.writeFileSync(path.join(target, file), emailPreview, 'utf8');
+}
 
 const demoText = 'BT /F1 22 Tf 55 735 Td (iTsis Sample Project File) Tj /F1 12 Tf 0 -35 Td (Demonstration data only - not a real student submission.) Tj ET';
 const pdfObjects = [
