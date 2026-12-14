@@ -1037,6 +1037,42 @@ function sendCredentialEmail_(user) {
   );
 }
 
+function emailEscape_(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function sendProjectEmail_(to, subject, body, card) {
+  var esc = emailEscape_;
+  var project = card.project || {};
+  var rows = (card.details || []).map(function (detail) {
+    return '<tr><td style="padding:10px 12px;border-bottom:1px solid #e8eaed;color:#697386;width:34%;vertical-align:top">' + esc(detail[0]) + '</td>' +
+      '<td style="padding:10px 12px;border-bottom:1px solid #e8eaed;color:#242933;font-weight:700;vertical-align:top">' + esc(detail[1] || '-') + '</td></tr>';
+  }).join('');
+  var url = String(SETTINGS.webUrl || 'https://sciusnu-project.vercel.app').replace(/\/$/, '') + '/';
+  var html = '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
+    '<body style="margin:0;padding:24px 10px;background:#edf0f4;font-family:Arial,Tahoma,sans-serif;color:#242933">' +
+    '<div style="max-width:440px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(25,31,42,.12)">' +
+    '<div style="padding:28px 24px;text-align:center;background:#22272e;color:#fff">' +
+    '<div style="display:inline-block;padding:6px 14px;border:1px solid #747b85;border-radius:20px;font-size:12px;font-weight:700">SCIUS <span style="color:#f47925">NU</span></div>' +
+    '<h1 style="font-size:19px;margin:16px 0 5px">ระบบติดตามโครงงาน โครงการ วมว.</h1>' +
+    '<p style="font-size:12px;color:#cbd0d7;margin:0">ศูนย์มหาวิทยาลัยนเรศวร</p></div>' +
+    '<div style="padding:25px 22px 30px;text-align:center">' +
+    '<span style="display:inline-block;padding:5px 12px;border-radius:14px;background:#fff0e5;color:#b84811;font-size:12px;font-weight:700">' + esc(card.badge) + '</span>' +
+    '<h2 style="margin:14px 0 5px;font-size:22px;color:#242933">' + esc(card.title) + '</h2>' +
+    '<p style="font-size:14px;margin:0 0 7px;color:#444d5b">' + esc(card.greeting) + '</p>' +
+    '<p style="font-size:13px;line-height:1.7;margin:0 0 20px;color:#697386">' + esc(card.description) + '</p>' +
+    '<div style="padding:18px 12px;border:1px solid #f0e3da;border-radius:14px;background:#fff9f5">' +
+    '<small style="display:block;color:#87909d">รหัสโครงงาน</small>' +
+    '<strong style="display:block;margin:3px 0 5px;font-size:22px;color:#df5d16">' + esc(project.projectId || '-') + '</strong>' +
+    '<span style="font-size:14px;color:#3f4651">' + esc(project.title || '') + '</span></div>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:18px 0 20px;background:#f8f9fa;border-radius:12px;text-align:left;font-size:13px">' + rows + '</table>' +
+    '<a href="' + esc(url) + '" style="display:block;padding:13px 18px;border-radius:10px;background:#e95d16;color:#fff;font-size:14px;font-weight:700;text-decoration:none">' + esc(card.action || 'เปิดระบบ') + '</a>' +
+    '<p style="margin:17px 0 0;font-size:11px;line-height:1.5;color:#9299a5">หากปุ่มเปิดไม่ได้ กรุณาเข้าเว็บไซต์ ' + esc(url) + '<br>อีเมลนี้ส่งโดยระบบอัตโนมัติ</p></div></div></body></html>';
+  MailApp.sendEmail({ to: to, subject: subject, body: body, htmlBody: html });
+}
+
 function notifyReviewers_(project, submission) {
   var users = readRows_(SHEETS.users);
   var reviewerIds = [project.advisorId].filter(Boolean);
@@ -1056,7 +1092,12 @@ function notifyReviewers_(project, submission) {
   ].join('\n');
 
   recipients.forEach(function (recipient) {
-    MailApp.sendEmail(recipient.email, subject, body);
+    sendProjectEmail_(recipient.email, subject, body, {
+      badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียน ' + (recipient.name || 'อาจารย์'),
+      description: 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล', project: project,
+      details: [['ระยะงาน', submission.workType], ['ผู้ส่ง', submission.studentNames], ['สถานะ', 'รออาจารย์ตรวจ'], ['หมายเหตุ', submission.note || '-']],
+      action: 'เปิดงานที่รอตรวจ'
+    });
   });
   recordSubmissionEmail_(project, submission, 'review', recipients);
 }
@@ -1068,7 +1109,7 @@ function notifyTeammates_(project, submission) {
   readRows_(SHEETS.users).forEach(function (student) {
     var studentId = String(student.studentId || student.userId || '');
     if (studentIds.indexOf(studentId) === -1 || studentId === String(submission.studentId) || !isActive_(student) || !isEmail_(student.email)) return;
-    MailApp.sendEmail(
+    sendProjectEmail_(
       student.email,
       '[' + SETTINGS.appName + '] เพื่อนร่วมกลุ่มส่งงานแล้ว: ' + submission.workType,
       [
@@ -1082,7 +1123,11 @@ function notifyTeammates_(project, submission) {
         'สถานะ: ส่งแล้ว รออาจารย์ตรวจ',
         '',
         'เข้าสู่ระบบเพื่อดูไฟล์และติดตามผลการตรวจได้ที่ https://sciusnu-project.vercel.app/'
-      ].join('\n')
+      ].join('\n'),
+      { badge: 'ส่งงานแล้ว', title: 'เพื่อนร่วมกลุ่มส่งงานแล้ว', greeting: 'เรียน ' + (student.name || 'นักเรียน'),
+        description: (submission.studentNames || 'เพื่อนร่วมกลุ่ม') + ' ส่งไฟล์เรียบร้อยแล้ว คุณสามารถดูสถานะเดียวกันในระบบ', project: project,
+        details: [['ระยะงาน', submission.workType], ['ผู้ส่ง', submission.studentNames], ['ส่งเมื่อ', formatThaiDateTime_(new Date(submission.createdAt))], ['สถานะ', 'ส่งแล้ว รออาจารย์ตรวจ']],
+        action: 'ดูงานของกลุ่ม' }
     );
     sent += 1;
     delivered.push(student);
@@ -1125,7 +1170,12 @@ function notifyStudents_(project, submission, status, note, reviewer) {
   ].join('\n');
 
   recipients.forEach(function (recipient) {
-    MailApp.sendEmail(recipient.email, subject, body);
+    sendProjectEmail_(recipient.email, subject, body, {
+      badge: 'ผลการตรวจ', title: 'อาจารย์ตรวจงานแล้ว', greeting: 'เรียน ' + (recipient.name || 'นักเรียน'),
+      description: 'ตรวจผลการส่งงานและคำแนะนำจากอาจารย์ที่ปรึกษา', project: project,
+      details: [['ระยะงาน', submission.workType], ['สถานะ', status], ['ผู้ตรวจ', reviewer.name], ['ข้อเสนอแนะ', note || '-']],
+      action: 'ดูผลการตรวจ'
+    });
   });
 }
 
@@ -1136,7 +1186,7 @@ function sendStudentReminder_(project, submission) {
   users.forEach(function (user) {
     var key = String(user.studentId || user.userId || '');
     if (studentIds.indexOf(key) === -1 || !isEmail_(user.email)) return;
-    MailApp.sendEmail(
+    sendProjectEmail_(
       user.email,
       '[' + SETTINGS.appName + '] แจ้งเตือนงานที่ต้องติดตาม',
       [
@@ -1147,7 +1197,10 @@ function sendStudentReminder_(project, submission) {
         'สถานะ: ' + submission.status,
         '',
         'หากได้รับการส่งแก้ไข กรุณาปรับปรุงและส่งใหม่ในระบบ'
-      ].join('\n')
+      ].join('\n'),
+      { badge: 'แจ้งเตือนงาน', title: 'มีงานที่ต้องติดตาม', greeting: 'เรียน ' + (user.name || 'นักเรียน'),
+        description: 'กรุณาตรวจสถานะและดำเนินการในระบบ', project: project,
+        details: [['งานล่าสุด', submission.title], ['สถานะ', submission.status]], action: 'เปิดงานของฉัน' }
     );
     count += 1;
   });
@@ -1183,7 +1236,7 @@ function runDeadlineNotifications() {
     if (!recipients.length) return;
     var stage = progressStepById_(progress.processId);
     recipients.forEach(function (recipient) {
-      MailApp.sendEmail(
+      sendProjectEmail_(
         recipient.email,
         '[' + SETTINGS.appName + '] เหลือ ' + daysBefore + ' วันก่อนกำหนดส่ง',
         [
@@ -1194,7 +1247,12 @@ function runDeadlineNotifications() {
           'กำหนดส่ง: ' + formatThaiDateTime_(due),
           '',
           'ระบบส่งข้อความนี้โดยอัตโนมัติเพื่อช่วยติดตามกำหนดส่ง'
-        ].join('\n')
+        ].join('\n'),
+        { badge: 'ก่อนกำหนด ' + daysBefore + ' วัน', title: 'ใกล้ถึงกำหนดส่งงาน',
+          greeting: 'เรียน ' + (recipient.name || 'ผู้ใช้งาน'),
+          description: 'ระบบช่วยเตือนกำหนดส่งของโครงงานที่ยังไม่ได้รับการอนุมัติ', project: project,
+          details: [['ระยะงาน', stage.title || progress.processId], ['กำหนดส่ง', formatThaiDateTime_(due)], ['สถานะ', 'รอการส่งหรืออนุมัติ']],
+          action: 'ดูรายละเอียดโครงงาน' }
       );
     });
     appendRow_(SHEETS.deadlineNotifications, {

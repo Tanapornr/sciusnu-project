@@ -874,7 +874,7 @@ function renderNotificationSummary(summary, projects = []) {
       <div><span>ก่อนกำหนด 7 วัน</span><strong>${escapeHtml(data.sevenDays || 0)}</strong><small>ฉบับ</small></div>
       <div><span>ก่อนกำหนด 3 วัน</span><strong>${escapeHtml(data.threeDays || 0)}</strong><small>ฉบับ</small></div>
     </div>
-    <details class="notification-template"><summary>ดูตัวอย่างอีเมลเมื่อเพื่อนร่วมกลุ่มส่งงาน</summary><div><strong>หัวข้อ: [ProjectFlow] เพื่อนร่วมกลุ่มส่งงานแล้ว: รายงานความก้าวหน้า</strong><p>เรียน สมาชิกในกลุ่ม<br>ณภัทร ใจดี ส่งงานโครงงานแล้ว<br>โครงงาน: ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT<br>ระยะงาน: รายงานความก้าวหน้า<br>สถานะ: ส่งแล้ว รออาจารย์ตรวจ<br>เข้าสู่ระบบเพื่อดูไฟล์และติดตามผลการตรวจ</p><small>ตัวอย่างข้อความ · อีเมลจริงจะส่งเฉพาะเพื่อนร่วมกลุ่มที่มีที่อยู่อีเมลในระบบ</small></div></details>
+    <details class="notification-template"><summary>ดูตัวอย่างอีเมลเมื่อเพื่อนร่วมกลุ่มส่งงาน</summary><div><strong>หัวข้อ: [ProjectFlow] เพื่อนร่วมกลุ่มส่งงานแล้ว: รายงานความก้าวหน้า</strong><p>เรียน สมาชิกในกลุ่ม<br>ณภัทร ใจดี ส่งงานโครงงานแล้ว<br>โครงงาน: ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT<br>ระยะงาน: รายงานความก้าวหน้า<br>สถานะ: ส่งแล้ว รออาจารย์ตรวจ<br>เข้าสู่ระบบเพื่อดูไฟล์และติดตามผลการตรวจ</p><a href="email-preview.html" target="_blank" rel="noopener">เปิดดูตัวอย่างอีเมลแบบการ์ด →</a><small>ตัวอย่างข้อความ · อีเมลจริงจะส่งเฉพาะเพื่อนร่วมกลุ่มที่มีที่อยู่อีเมลในระบบ</small></div></details>
     <div class="notification-history-head"><h3>ประวัติการแจ้งเตือนทั้งหมด</h3><span>${escapeHtml(recent.length)} รายการ</span></div>
     ${recent.length ? `<div class="notification-card-grid">${recent.map(item => {
       const project = projectMap[item.projectId] || {};

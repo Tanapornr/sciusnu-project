@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const root = process.cwd();
 const source = path.join(root, 'outputs', 'student-work-submission-new');
@@ -37,6 +38,22 @@ for (const file of files) {
 
   fs.writeFileSync(to, content, 'utf8');
 }
+
+let emailPreview = '';
+const emailContext = {
+  PropertiesService: { getScriptProperties: () => ({ getProperty: () => '' }) },
+  MailApp: { sendEmail: message => { emailPreview = message.htmlBody; } }
+};
+vm.createContext(emailContext);
+vm.runInContext(fs.readFileSync(path.join(source, 'Code.gs'), 'utf8'), emailContext);
+emailContext.sendProjectEmail_('friend@example.com', 'ตัวอย่างอีเมล', 'ตัวอย่างข้อความ', {
+  badge: 'ส่งงานแล้ว', title: 'เพื่อนร่วมกลุ่มส่งงานแล้ว', greeting: 'เรียน ปัญญ์นิรี กัลยาณพจน์พร',
+  description: 'ณภัทร ใจดี ส่งไฟล์เรียบร้อยแล้ว คุณสามารถดูสถานะเดียวกันในระบบ',
+  project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
+  details: [['ระยะงาน', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['สถานะ', 'ส่งแล้ว รออาจารย์ตรวจ']],
+  action: 'ดูงานของกลุ่ม'
+});
+fs.writeFileSync(path.join(target, 'email-preview.html'), emailPreview, 'utf8');
 
 const demoText = 'BT /F1 22 Tf 55 735 Td (iTsis Sample Project File) Tj /F1 12 Tf 0 -35 Td (Demonstration data only - not a real student submission.) Tj ET';
 const pdfObjects = [
