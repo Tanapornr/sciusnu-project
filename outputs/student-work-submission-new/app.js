@@ -215,6 +215,13 @@ function bindEvents() {
       return;
     }
 
+    const feedbackButton = event.target.closest('[data-show-student-feedback]');
+    if (feedbackButton) {
+      switchView('overview');
+      document.getElementById('studentFeedback')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
     const projectButton = event.target.closest('[data-open-project-detail]');
     if (projectButton) {
       openProjectDetail(projectButton.dataset.openProjectDetail);
@@ -782,7 +789,8 @@ function renderStudentDashboard(data) {
         <strong>ยินดีต้อนรับเข้าสู่ระบบ</strong>
       </section>
 
-      ${studentNextAction(project)}
+      ${studentNextAction(project, submissions)}
+      ${studentRevisionFeedback(project, submissions)}
 
       <section class="student-dashboard-grid">
         ${studentProfilePanel(user)}
@@ -791,16 +799,18 @@ function renderStudentDashboard(data) {
         ${studentCalendarPanel(project)}
         ${studentSubmissionTable(submissions, project)}
       </section>
+      ${studentReviewHistory(project, submissions)}
     </div>
   `;
 }
 
-function studentNextAction(project) {
+function studentNextAction(project, submissions = []) {
   if (!project?.projectId) return '';
   const step = project.progressCurrent || {};
   const due = step.dueDate ? `กำหนด ${formatDate(step.dueDate)}` : '';
   if (step.status === 'revision') {
-    return '<div class="next-action-card"><div><span>สิ่งที่ควรทำต่อ</span><strong>อาจารย์ส่งงานกลับให้แก้ไข</strong><small>อ่านความคิดเห็น แล้วส่งไฟล์ฉบับใหม่</small></div><button type="button" data-switch-view="submit">ไปส่งงาน</button></div>';
+    const latest = latestSubmissions(submissions).find(item => item.projectId === project.projectId && submissionStageId(item) === step.processId);
+    return `<div class="next-action-card"><div><span>สิ่งที่ควรทำต่อ</span><strong>อาจารย์ส่งงานกลับให้แก้ไข</strong><small>${escapeHtml(latest?.reviewerNote || 'อ่านคำแนะนำด้านล่าง แล้วส่งไฟล์ฉบับใหม่')}</small></div><button type="button" data-switch-view="submit">ส่งฉบับแก้ไข</button></div>`;
   }
   if (['reviewing', 'submitted'].includes(step.status)) {
     return `<div class="next-action-card is-waiting"><div><span>สถานะล่าสุด</span><strong>ส่งงานแล้ว รออาจารย์ที่ปรึกษาหลักตรวจ</strong><small>${escapeHtml(step.title || 'งานโครงงาน')}${due ? ` · ${escapeHtml(due)}` : ''}</small></div></div>`;
@@ -809,6 +819,37 @@ function studentNextAction(project) {
     return '<div class="next-action-card is-waiting"><div><span>สถานะล่าสุด</span><strong>ครบทุกระยะแล้ว</strong><small>ติดตามผลสรุปได้จากรายการส่งงาน</small></div></div>';
   }
   return `<div class="next-action-card"><div><span>สิ่งที่ควรทำต่อ</span><strong>ส่ง${escapeHtml(step.title || 'งานโครงงาน')}</strong><small>${escapeHtml(due || 'ดูรายละเอียดและเตรียมไฟล์ PDF')}</small></div><button type="button" data-switch-view="submit">ไปส่งงาน</button></div>`;
+}
+
+function studentRevisionFeedback(project, submissions) {
+  const current = project?.progressCurrent || {};
+  const latest = latestSubmissions(submissions).find(item => item.projectId === project.projectId && submissionStageId(item) === current.processId);
+  if (latest?.status !== 'ขอแก้ไข') return '';
+  return `<section id="studentFeedback" class="student-feedback-card">
+    <span>คำแนะนำจากอาจารย์ที่ปรึกษาหลัก</span>
+    <h2>กรุณาแก้ไข${escapeHtml(latest.workType || current.title || 'งานโครงงาน')}</h2>
+    <p>${escapeHtml(latest.reviewerNote || 'อาจารย์ส่งงานกลับให้แก้ไข กรุณาติดต่ออาจารย์เพื่อสอบถามรายละเอียด')}</p>
+    <small>${escapeHtml(latest.reviewerName || 'อาจารย์ที่ปรึกษาหลัก')} · ${escapeHtml(formatDate(latest.updatedAt || latest.createdAt))}</small>
+    <div class="student-feedback-actions">${latest.canViewFile !== false && latest.fileUrl ? `<a href="${escapeAttribute(latest.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ที่ต้องแก้</a>` : ''}<button type="button" data-switch-view="submit">ส่งไฟล์ฉบับแก้ไข</button></div>
+  </section>`;
+}
+
+function studentReviewHistory(project, submissions) {
+  if (!project?.projectId) return '';
+  const items = submissions.filter(item => item.projectId === project.projectId)
+    .sort((a, b) => new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0));
+  if (!items.length) return '';
+  const counts = {};
+  return `<section class="student-review-history"><h2>ประวัติการส่งและคำแนะนำ</h2><div class="student-history-list">${items.map(item => {
+    const stage = submissionStageId(item);
+    counts[stage] = (counts[stage] || 0) + 1;
+    return `<article class="student-history-item"><div class="student-history-head"><strong>${escapeHtml(item.workType || 'งานโครงงาน')} · ส่งครั้งที่ ${counts[stage]}</strong><span class="pill ${statusClass(item.status)}">${escapeHtml(displaySubmissionStatus(item.status))}</span></div>
+      <small>ส่ง ${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</small>
+      ${item.note ? `<p>หมายเหตุที่ส่ง: ${escapeHtml(item.note)}</p>` : ''}
+      ${['ขอแก้ไข', 'อนุมัติ'].includes(item.status) ? `<div class="student-history-feedback"><strong>${escapeHtml(item.reviewerName || 'อาจารย์ที่ปรึกษาหลัก')}</strong><small>ตรวจ ${escapeHtml(formatDate(item.updatedAt || item.createdAt))}</small><p>${escapeHtml(item.reviewerNote || 'ไม่มีข้อความเพิ่มเติมจากอาจารย์')}</p></div>` : '<p>รออาจารย์ตรวจ</p>'}
+      ${item.canViewFile !== false && item.fileUrl ? `<a href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ครั้งนี้</a>` : ''}
+    </article>`;
+  }).join('')}</div></section>`;
 }
 
 function studentProfilePanel(user) {
@@ -1263,8 +1304,11 @@ function studentSubmissionAction(submission, unlocked) {
   if (!submission) {
     return unlocked ? '<button class="student-table-button" type="button" data-switch-view="submit">ส่งงาน</button>' : '<span class="student-table-empty">รออนุมัติระยะก่อน</span>';
   }
+  if (submission.status === 'ขอแก้ไข') {
+    return '<button class="student-table-button" type="button" data-show-student-feedback>อ่านคำสั่งแก้ไข</button>';
+  }
   if (submission.canViewFile !== false && submission.fileUrl) {
-    return `<a class="student-table-button muted" href="${escapeAttribute(submission.fileUrl)}" target="_blank" rel="noopener">ดูผลการตรวจสอบ</a>`;
+    return `<a class="student-table-button muted" href="${escapeAttribute(submission.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ที่ส่ง</a>`;
   }
   return '<span class="student-table-empty">-</span>';
 }
@@ -1725,6 +1769,17 @@ function updateSelectedProjectTitle() {
   `;
   elements.submitButton.disabled = !submissionState.canSubmit;
   elements.submitButton.textContent = submissionState.canSubmit ? (submissionState.isRevision ? 'ส่งฉบับแก้ไขให้อาจารย์' : 'ส่งงานให้อาจารย์') : 'ยังไม่เปิดให้ส่ง';
+  const submitHeading = document.querySelector('#submitPanel .section-head h2');
+  if (submitHeading) submitHeading.textContent = submissionState.isRevision ? 'ส่งไฟล์ฉบับแก้ไข' : 'ส่งงานใหม่';
+  let feedback = document.getElementById('submitRevisionFeedback');
+  if (!feedback) {
+    feedback = document.createElement('div');
+    feedback.id = 'submitRevisionFeedback';
+    elements.submitForm.before(feedback);
+  }
+  const latest = latestSubmissions(state.dashboard?.submissions || []).find(item => item.projectId === project.projectId && submissionStageId(item) === project.progressCurrent?.processId);
+  feedback.innerHTML = submissionState.isRevision && latest?.status === 'ขอแก้ไข'
+    ? `<div class="submit-revision-feedback"><strong>อาจารย์ขอให้แก้ไขก่อนส่งใหม่</strong><p>${escapeHtml(latest.reviewerNote || 'กรุณาติดต่ออาจารย์เพื่อสอบถามรายละเอียด')}</p><small>${escapeHtml(latest.reviewerName || 'อาจารย์ที่ปรึกษาหลัก')} · ส่งฉบับใหม่ในระยะงานเดิม</small></div>` : '';
 }
 
 function projectSubmissionState(project) {
