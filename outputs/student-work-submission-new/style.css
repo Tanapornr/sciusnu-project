@@ -256,6 +256,12 @@ a {
   line-height: 1.6;
 }
 .demo-student-link { display: block; margin-top: .45rem; color: #a53c0f; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
+.mode-switcher, .sidebar-mode { display: grid; gap: .3rem; padding: .8rem 1rem; border: 1px solid #e6e0dc; border-radius: 16px; background: #fffaf7; font-size: .86rem; }
+.mode-switcher small, .sidebar-mode small { color: #667085; }
+.mode-switcher a, .sidebar-mode a { color: #bc470d; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.mode-label { width: fit-content; padding: .25rem .6rem; border-radius: 999px; font-weight: 800; }
+.mode-demo { color: #9a3412; background: #ffeddc; }
+.mode-real { color: #20614b; background: #e2f3e9; }
 
 .credential-box {
   overflow: auto;
@@ -967,8 +973,8 @@ a {
   position: sticky;
   top: 1rem;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 2rem;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 1rem;
   height: calc(100vh - 2rem);
   padding: 1.05rem;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(250, 252, 251, 0.78));

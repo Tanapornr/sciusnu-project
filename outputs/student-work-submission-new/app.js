@@ -68,6 +68,7 @@ const elements = {
 function boot() {
   enhanceLoginView();
   const demoMode = isDemoMode();
+  renderModeSwitcher(demoMode);
   elements.demoNotice.textContent = demoMode
     ? 'โหมดสาธิต · ข้อมูลตัวอย่างในเบราว์เซอร์นี้เท่านั้น | นิสิต 68983244 / 1234 | อาจารย์ advisor@example.com / demo123 | แอดมิน admin@example.com / admin123'
     : '';
@@ -108,6 +109,18 @@ function boot() {
   } else {
     showLogin();
   }
+}
+
+function renderModeSwitcher(demoMode) {
+  const label = demoMode ? 'ข้อมูลสาธิต' : 'ข้อมูลจริงจาก Google Sheets';
+  const description = demoMode ? 'ข้อมูลตัวอย่าง แยกจากชีตจริง' : 'ส่งงานและตรวจงานในระบบจริง';
+  const destination = demoMode ? '/' : '/?demo=1';
+  const action = demoMode ? 'ไปใช้ข้อมูลจริง' : 'ทดลองระบบ';
+  const loginSwitcher = document.getElementById('modeSwitcher');
+  const sidebarSwitcher = document.getElementById('sidebarMode');
+  const markup = `<span class="mode-label ${demoMode ? 'mode-demo' : 'mode-real'}">${label}</span><small>${description}</small><a href="${destination}">${action} →</a>`;
+  if (loginSwitcher) loginSwitcher.innerHTML = markup;
+  if (sidebarSwitcher) sidebarSwitcher.innerHTML = markup;
 }
 
 function enhanceLoginView() {
