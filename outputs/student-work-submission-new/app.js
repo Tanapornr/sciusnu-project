@@ -17,7 +17,8 @@ const state = {
   dashboard: null,
   view: 'overview',
   defaultViewApplied: false,
-  projectCohort: 'all'
+  projectCohort: 'all',
+  projectSearch: ''
 };
 
 const elements = {
@@ -558,7 +559,7 @@ function render() {
     renderAccountSettings(user);
     renderStudentNavigationBadges(projects, submissions);
   } else {
-    renderStats(data.stats || deriveStats(projects, submissions, queue));
+    renderStats(data.stats || deriveStats(projects, submissions, queue), projects, submissions);
     renderNotificationSummary(data.notificationSummary);
     if (user.role === 'admin') renderAdminOverview(data);
     renderProjects(projects);
@@ -651,9 +652,17 @@ function updateStudentBrand(isStudent) {
   if (subtitle) subtitle.textContent = 'SCIUS:NU';
 }
 
-function renderStats(stats) {
+function renderStats(stats, projects = [], submissions = []) {
   const advisorView = ['advisor', 'co_advisor', 'school_advisor'].includes(state.auth?.user?.role);
-  const items = advisorView ? [
+  const adminView = state.auth?.user?.role === 'admin';
+  const completed = projects.filter(isProjectCompleted).length;
+  const pendingReview = latestSubmissions(submissions).filter(item => ['ส่งแล้ว', 'รอตรวจ'].includes(item.status)).length;
+  const items = adminView ? [
+    ['โครงงานทั้งหมด', projects.length],
+    ['กำลังติดตาม', projects.length - completed],
+    ['เสร็จสมบูรณ์', completed],
+    ['งานรอตรวจ', pendingReview]
+  ] : advisorView ? [
     ['โครงงานที่ดูแล', stats.projects || 0],
     ['งานที่รอตรวจ', stats.pending || 0]
   ] : [
@@ -1577,16 +1586,22 @@ function renderProjects(projects) {
   }
 
   const cohorts = [...new Set(projects.map(projectCohort).filter(Boolean))].sort();
-  const visibleProjects = state.projectCohort === 'all'
+  const cohortProjects = state.auth?.user?.role !== 'admin' || state.projectCohort === 'all'
     ? projects
     : projects.filter(project => projectCohort(project) === state.projectCohort);
-  const isCompleted = project => ['เสร็จสิ้น', 'completed', 'complete'].includes(String(project.status || '').toLowerCase());
-  const activeProjects = visibleProjects.filter(project => !isCompleted(project));
-  const completedProjects = visibleProjects.filter(isCompleted);
+  const query = state.projectSearch.trim().toLocaleLowerCase('th-TH');
+  const visibleProjects = query ? cohortProjects.filter(project => [
+    project.projectId, project.title, project.studentNames, project.studentIds,
+    project.advisorName, project.coAdvisorName, project.schoolAdvisorName,
+    project.advisorId, project.coAdvisorId, project.schoolAdvisorId,
+    ...(project.advisorProfiles || []).map(profile => profile.name)
+  ].some(value => String(value || '').toLocaleLowerCase('th-TH').includes(query))) : cohortProjects;
+  const activeProjects = visibleProjects.filter(project => !isProjectCompleted(project));
+  const completedProjects = visibleProjects.filter(isProjectCompleted);
   const advisorView = ['advisor', 'co_advisor', 'school_advisor'].includes(state.auth?.user?.role);
   const table = list => `
     <div class="project-table-wrap"><table class="project-tracking-table">
-      ${advisorView ? '<thead><tr><th>โครงงาน</th><th>สถานะ / กำหนดส่ง</th><th>บทบาท</th><th>รายละเอียด</th></tr></thead>' : '<thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>บทบาทของฉัน</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th><th>รายละเอียด</th></tr></thead>'}
+      ${advisorView ? '<thead><tr><th>โครงงาน</th><th>สถานะ / กำหนดส่ง</th><th>บทบาท</th><th>รายละเอียด</th></tr></thead>' : '<thead><tr><th>รหัส</th><th>โครงงาน / นิสิต</th><th>อาจารย์ที่ปรึกษา</th><th>ระยะปัจจุบัน</th><th>สถานะ</th><th>กำหนดส่ง</th><th>รายละเอียด</th></tr></thead>'}
       <tbody>${list.map(project => `
         <tr>${advisorView ? `
           <td><strong>${escapeHtml(project.title || project.projectId || '-')}</strong><small>${escapeHtml(project.projectId || '')} · ${escapeHtml(project.studentNames || project.studentIds || '-')}</small></td>
@@ -1596,26 +1611,29 @@ function renderProjects(projects) {
         ` : `
           <td><strong>${escapeHtml(project.projectId || '-')}</strong></td>
           <td><strong>${escapeHtml(project.title || project.projectId || '-')}</strong><small>${escapeHtml(project.studentNames || project.studentIds || '-')}</small></td>
-          <td>${escapeHtml(projectRoleLabel(project))}</td>
-          <td>${escapeHtml(project.progressCurrent?.title || (isCompleted(project) ? 'ครบทุกระยะ' : 'ยังไม่เริ่ม'))}</td>
-          <td><span class="status-chip ${statusClass(project.status)}">${escapeHtml(project.status || 'กำลังดำเนินการ')}</span></td>
+          <td>${escapeHtml(project.advisorName || project.advisorId || 'ยังไม่ระบุ')}<small>${escapeHtml(project.coAdvisorName || project.coAdvisorId ? `ร่วม: ${project.coAdvisorName || project.coAdvisorId}` : '')}</small></td>
+          <td>${escapeHtml(project.progressCurrent?.title || (isProjectCompleted(project) ? 'ครบทุกระยะ' : 'ยังไม่เริ่ม'))}</td>
+          <td><span class="status-chip ${statusClass(isProjectCompleted(project) ? 'อนุมัติ' : project.status)}">${escapeHtml(isProjectCompleted(project) ? 'เสร็จสมบูรณ์' : (project.status || 'กำลังดำเนินการ'))}</span></td>
           <td>${project.progressCurrent?.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด'}</td>
           <td><button class="project-open-button" type="button" data-open-project-detail="${escapeAttribute(project.projectId)}">เปิดโครงงาน</button></td>
         `}</tr>
       `).join('')}</tbody>
     </table></div>
   `;
-  const filter = state.auth?.user?.role === 'admin' ? `
+  const filter = `
     <div class="project-filter-bar">
-      <label>รุ่น/ปีการศึกษา
+      <label class="project-search-label">ค้นหาโครงงาน / นิสิต / อาจารย์
+        <input id="projectSearch" type="search" placeholder="พิมพ์ชื่อ รหัส หรืออาจารย์ที่ปรึกษา" value="${escapeAttribute(state.projectSearch)}" autocomplete="off">
+      </label>
+      ${state.auth?.user?.role === 'admin' ? `<label>รุ่น (ตัวเลือกเสริม)
         <select id="projectCohortFilter">
           <option value="all">ทั้งหมด</option>
           ${cohorts.map(cohort => `<option value="${escapeAttribute(cohort)}" ${state.projectCohort === cohort ? 'selected' : ''}>${escapeHtml(cohort)}</option>`).join('')}
         </select>
-      </label>
+      </label>` : ''}
       <span>${visibleProjects.length} โครงงาน</span>
     </div>
-  ` : '';
+  `;
   elements.projectList.innerHTML = `
     ${filter}
     <section class="project-status-group">
@@ -1631,6 +1649,21 @@ function renderProjects(projects) {
     state.projectCohort = event.target.value;
     renderProjects(projects);
   });
+  document.getElementById('projectSearch')?.addEventListener('input', event => {
+    state.projectSearch = event.target.value;
+    const cursor = event.target.selectionStart;
+    renderProjects(projects);
+    const search = document.getElementById('projectSearch');
+    search?.focus();
+    search?.setSelectionRange(cursor, cursor);
+  });
+}
+
+function isProjectCompleted(project) {
+  const status = String(project.status || '').toLowerCase();
+  if (['เสร็จสิ้น', 'อนุมัติ', 'approved', 'completed', 'complete'].includes(status)) return true;
+  const steps = project.progressSteps || [];
+  return steps.length >= 3 && steps.every(step => ['approved', 'completed'].includes(String(step.status || '').toLowerCase()));
 }
 
 function projectRoleLabel(project) {
