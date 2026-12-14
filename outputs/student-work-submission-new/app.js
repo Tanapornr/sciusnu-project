@@ -2155,7 +2155,15 @@ function hidePasswordModal() {
   elements.passwordModal.classList.add('hidden');
 }
 
-function logout() {
+async function logout() {
+  if (state.auth) {
+    setBusy(elements.logoutButton, true, 'กำลังออกจากระบบ...');
+    try {
+      await api('logout');
+    } catch (error) {
+      // ออกจากเครื่องนี้ได้เสมอ แม้บริการบันทึกประวัติจะไม่ตอบกลับ
+    }
+  }
   clearAuth();
   const url = new URL(window.location.href);
   if (url.searchParams.has('student')) {
@@ -2332,6 +2340,8 @@ async function demoApi(action, payload) {
   }
 
   if (!state.auth) throw new Error('กรุณาเข้าสู่ระบบ');
+
+  if (action === 'logout') return { ok: true };
 
   if (action === 'dashboard') {
     return demoDashboard(store, state.auth.user);

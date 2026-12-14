@@ -46,7 +46,7 @@ async function main() {
   await request('/content', { method: 'PUT', body: JSON.stringify({ files: content.files }) });
   const updated = await request('/content');
   if (sha(updated.files.find(file => file.name === 'Code').source) !== sha(localSource)) throw new Error('HEAD source verification failed');
-  const version = await request('/versions', { method: 'POST', body: JSON.stringify({ description: 'Advisor navigation and account settings' }) });
+  const version = await request('/versions', { method: 'POST', body: JSON.stringify({ description: 'Submission folders and audit history' }) });
   const deployment = await request(`/deployments/${deploymentId}`, {
     method: 'PUT',
     body: JSON.stringify({ deploymentConfig: {

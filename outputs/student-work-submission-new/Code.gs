@@ -40,6 +40,10 @@ var SHEETS = {
     name: 'Submissions',
     headers: ['submissionId', 'projectId', 'stageId', 'version', 'studentId', 'studentNames', 'title', 'workType', 'fileUrl', 'note', 'status', 'reviewerId', 'reviewerName', 'reviewerNote', 'createdAt', 'updatedAt', 'fileName', 'driveFileId']
   },
+  reviewHistory: {
+    name: 'ReviewHistory',
+    headers: ['reviewId', 'submissionId', 'projectId', 'stageId', 'version', 'studentId', 'reviewerId', 'reviewerName', 'status', 'reviewerNote', 'reviewedAt', 'driveFileId', 'fileUrl']
+  },
   deadlineNotifications: {
     name: 'DeadlineNotifications',
     headers: ['notificationId', 'projectId', 'processId', 'daysBefore', 'dueDate', 'recipients', 'sentAt']
@@ -98,6 +102,7 @@ function route_(request) {
   if (action === 'login') return login_(payload);
 
   var user = requireUser_(request.token);
+  if (action === 'logout') return logout_(user);
   if (action === 'changePassword') return changePassword_(user, payload);
   if (action === 'updateProfile') return updateProfile_(user, payload);
   if (action === 'updateProfilePhoto') return updateProfilePhoto_(user, payload);
@@ -123,10 +128,14 @@ function route_(request) {
 function login_(payload) {
   var account = String(payload.account || '').trim().toLowerCase();
   var password = String(payload.password || '');
-  if (!account || !password) throw new Error('กรุณากรอกบัญชีผู้ใช้และรหัสผ่าน');
+  if (!account || !password) {
+    audit_(safeAuditAccount_(account), 'login_failed', 'missing_credentials');
+    throw new Error('กรุณากรอกบัญชีผู้ใช้และรหัสผ่าน');
+  }
 
   var user = findUser_(account);
   if (!user || String(user.password || '') !== password || !isActive_(user)) {
+    audit_(safeAuditAccount_(account), 'login_failed', 'invalid_credentials');
     throw new Error('บัญชีผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   }
 
@@ -135,6 +144,16 @@ function login_(payload) {
     token: createToken_(user),
     user: safeUser_(user)
   };
+}
+
+function logout_(user) {
+  audit_(user.userId, 'logout', user.role);
+  return { ok: true };
+}
+
+function safeAuditAccount_(value) {
+  var account = String(value || '').trim().slice(0, 120);
+  return /^[=+\-@]/.test(account) ? "'" + account : (account || 'unknown');
 }
 
 function changePassword_(user, payload) {
@@ -315,12 +334,14 @@ function submitWork_(user, payload) {
 
   var now = new Date().toISOString();
   payload.title = project.title || payload.workType || 'ไฟล์โครงงาน';
+  payload.stageId = stageId;
+  payload.version = stageState.version + 1;
   var storedFile = storeSubmissionFile_(project, payload, user);
   var submission = {
     submissionId: 'SUB-' + Utilities.getUuid(),
     projectId: project.projectId,
     stageId: stageId,
-    version: stageState.version + 1,
+    version: payload.version,
     studentId: studentKey,
     studentNames: user.name,
     title: payload.title,
@@ -372,12 +393,28 @@ function reviewSubmission_(user, payload) {
 
   var status = payload.status === 'อนุมัติ' ? 'อนุมัติ' : 'ขอแก้ไข';
   var now = new Date().toISOString();
+  moveReviewedSubmissionFile_(submission, status);
   updateRowById_(SHEETS.submissions, 'submissionId', submission.submissionId, {
     status: status,
     reviewerId: user.userId,
     reviewerName: user.name,
     reviewerNote: payload.note || '',
     updatedAt: now
+  });
+  appendRow_(SHEETS.reviewHistory, {
+    reviewId: 'REV-' + Utilities.getUuid(),
+    submissionId: submission.submissionId,
+    projectId: submission.projectId,
+    stageId: submissionStageId_(submission),
+    version: submission.version || '',
+    studentId: submission.studentId || '',
+    reviewerId: user.userId,
+    reviewerName: user.name || '',
+    status: status,
+    reviewerNote: payload.note || '',
+    reviewedAt: now,
+    driveFileId: submission.driveFileId || '',
+    fileUrl: submission.fileUrl || ''
   });
   markProjectProgressFromReview_(project, submission, status, now, user, payload.note || '');
   updateRowById_(SHEETS.projects, 'projectId', project.projectId, {
@@ -823,20 +860,77 @@ function normalizeNewUser_(payload) {
 
 function storeSubmissionFile_(project, payload, user) {
   validatePdfPayload_(payload);
-  var root = DriveApp.getFolderById(SETTINGS.driveFolderId);
-  var projectFolder = getOrCreateFolder_(root, sanitizeFileName_(project.projectId + ' - ' + project.title));
+  var stageFolder = submissionStageFolder_(payload.stageId || processIdFromWorkType_(payload.workType), new Date());
   var bytes = Utilities.base64Decode(payload.fileData);
-  var originalName = payload.fileName || 'submission-file';
-  var safeName = sanitizeFileName_(project.projectId + ' - ' + payload.title + ' - ' + originalName);
-  if (!/\.pdf$/i.test(safeName)) safeName += '.pdf';
+  var safeName = sanitizeFileName_(project.projectId) + '.pdf';
   var blob = Utilities.newBlob(bytes, 'application/pdf', safeName);
-  var file = projectFolder.createFile(blob);
-  file.setDescription('Uploaded by ' + user.name + ' via ' + SETTINGS.appName);
+  var file = stageFolder.createFile(blob);
+  file.setDescription('Project ' + project.projectId + ' | version ' + payload.version + ' | uploaded by ' + user.userId + ' via ' + SETTINGS.appName);
   return {
     id: file.getId(),
     name: file.getName(),
     url: file.getUrl()
   };
+}
+
+var SUBMISSION_FOLDERS = {
+  progress_1: { stage: 'รายงานความก้าวหน้า', approved: 'อนุมัติรายงานความก้าวหน้า', revision: 'แก้ไขรายงานความก้าวหน้า' },
+  proposal: { stage: 'โครงร่างโครงงาน', approved: 'อนุมัติโครงร่างโครงงาน', revision: 'แก้ไขโครงร่างโครงงาน' },
+  final_report: { stage: 'ส่งรายงานฉบับสมบูรณ์', approved: 'อนุมัติรายงานฉบับสมบูรณ์', revision: 'แก้ไขรายงานฉบับสมบูรณ์' }
+};
+
+function submissionYearFolderName_(date) {
+  var year = Number(Utilities.formatDate(date, 'Asia/Bangkok', 'yyyy')) + 543;
+  return 'ปี ' + String(year % 100).padStart(2, '0');
+}
+
+function submissionStageFolder_(stageId, date) {
+  var names = SUBMISSION_FOLDERS[stageId];
+  if (!names) throw new Error('ไม่พบระยะงานสำหรับจัดเก็บไฟล์');
+  var root = DriveApp.getFolderById(SETTINGS.driveFolderId);
+  var yearFolder = getOrCreateSubmissionYearFolder_(root, submissionYearFolderName_(date));
+  var stageFolder = getOrCreateFolder_(yearFolder, names.stage);
+  getOrCreateFolder_(stageFolder, names.approved);
+  getOrCreateFolder_(stageFolder, names.revision);
+  return stageFolder;
+}
+
+function getOrCreateSubmissionYearFolder_(root, name) {
+  var existing = root.getFoldersByName(name);
+  if (existing.hasNext()) return existing.next();
+  var yearFolder = root.createFolder(name);
+  Object.keys(SUBMISSION_FOLDERS).forEach(function (stageId) {
+    var names = SUBMISSION_FOLDERS[stageId];
+    var stageFolder = yearFolder.createFolder(names.stage);
+    stageFolder.createFolder(names.approved);
+    stageFolder.createFolder(names.revision);
+  });
+  return yearFolder;
+}
+
+function setupSubmissionFoldersManual() {
+  var root = DriveApp.getFolderById(SETTINGS.driveFolderId);
+  ['ปี 69', 'ปี 70', 'ปี 71'].forEach(function (yearName) {
+    var yearFolder = getOrCreateSubmissionYearFolder_(root, yearName);
+    Object.keys(SUBMISSION_FOLDERS).forEach(function (stageId) {
+      var names = SUBMISSION_FOLDERS[stageId];
+      var stageFolder = getOrCreateFolder_(yearFolder, names.stage);
+      getOrCreateFolder_(stageFolder, names.approved);
+      getOrCreateFolder_(stageFolder, names.revision);
+    });
+  });
+  return 'Project_Submission: ปี 69, ปี 70, ปี 71 พร้อม 3 ระยะและ 2 สถานะต่อระยะ';
+}
+
+function moveReviewedSubmissionFile_(submission, status) {
+  if (!submission.driveFileId) return;
+  var stageId = submissionStageId_(submission);
+  var stageFolder = submissionStageFolder_(stageId, new Date(submission.createdAt || Date.now()));
+  var names = SUBMISSION_FOLDERS[stageId];
+  var target = getOrCreateFolder_(stageFolder, status === 'อนุมัติ' ? names.approved : names.revision);
+  var file = DriveApp.getFileById(submission.driveFileId);
+  file.moveTo(target);
+  file.setName(sanitizeFileName_(submission.projectId) + '.pdf');
 }
 
 function storeProfilePhoto_(user, payload) {
@@ -1896,7 +1990,8 @@ function readRows_(definition) {
 
 function appendRow_(definition, item) {
   var sheet = getSheet_(definition);
-  var row = definition.headers.map(function (header) {
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var row = headers.map(function (header) {
     return item[header] === undefined ? '' : item[header];
   });
   sheet.appendRow(row);
@@ -1905,12 +2000,13 @@ function appendRow_(definition, item) {
 function appendRows_(definition, items) {
   if (!items || !items.length) return;
   var sheet = getSheet_(definition);
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var rows = items.map(function (item) {
-    return definition.headers.map(function (header) {
+    return headers.map(function (header) {
       return item[header] === undefined ? '' : item[header];
     });
   });
-  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, definition.headers.length).setValues(rows);
+  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
 }
 
 function updateRowById_(definition, idColumn, idValue, updates) {

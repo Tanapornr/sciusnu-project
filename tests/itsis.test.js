@@ -18,10 +18,10 @@ const context = {
       assert.equal(charset, 'UTF-8');
       return Buffer.from(bytes).toString('utf8');
     } }),
-    formatDate: (date, zone) => {
+    formatDate: (date, zone, pattern) => {
       const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
       const value = Object.fromEntries(parts.map(part => [part.type, part.value]));
-      return `${value.year}-${value.month}-${value.day}`;
+      return pattern === 'yyyy' ? value.year : `${value.year}-${value.month}-${value.day}`;
     }
   },
   MailApp: { sendEmail: () => {} },
@@ -30,6 +30,8 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(code, context);
+const realAppendRow = context.appendRow_;
+const realStoreSubmissionFile = context.storeSubmissionFile_;
 context.sign_ = () => 'test-signature';
 assert.equal(context.readToken_(context.createToken_({ userId: 'ดร.ภาณุพงศ์ ช้างต่อ' })).userId, 'ดร.ภาณุพงศ์ ช้างต่อ');
 
@@ -39,6 +41,8 @@ const projects = [
 ];
 const teacherA = { userId: 'teacher-a', role: 'advisor' };
 const teacherB = { userId: 'teacher-b', role: 'co_advisor' };
+assert.equal(context.submissionYearFolderName_(new Date('2026-12-14T03:00:00Z')), 'ปี 69');
+assert.equal(context.submissionYearFolderName_(new Date('2027-01-01T00:00:00Z')), 'ปี 70');
 assert.equal(context.filterProjectsForUser_(projects, teacherA).length, 2);
 assert.equal(context.canReviewSubmission_(teacherA, projects[0]), true);
 assert.equal(context.canReviewSubmission_(teacherA, projects[1]), false);
@@ -137,4 +141,60 @@ assert.equal(context.upsertDeadlineCalendarEvent_(projects[0], 'progress_1', new
 assert.equal(calendarOptions.guests, 'one@nu.ac.th');
 context.requireUser_ = () => ({ role: 'student', userId: '111' });
 assert.throws(() => context.route_({ action: 'createRequest', token: 'ignored', payload: {} }), /ไม่พบคำสั่ง/);
-console.log('iTsis role, submission and deadline checks passed');
+
+const auditEvents = [];
+context.audit_ = (actor, action, detail) => auditEvents.push({ actor, action, detail });
+context.findUser_ = () => null;
+assert.throws(() => context.login_({ account: 'unknown@nu.ac.th', password: 'secret123' }), /ไม่ถูกต้อง/);
+assert.deepEqual(auditEvents[0], { actor: 'unknown@nu.ac.th', action: 'login_failed', detail: 'invalid_credentials' });
+assert.equal(JSON.stringify(auditEvents).includes('secret123'), false, 'password must not enter the audit log');
+context.logout_(teacherA);
+assert.equal(auditEvents[1].action, 'logout');
+
+const writtenRows = [];
+context.appendRow_ = realAppendRow;
+context.getSheet_ = () => ({
+  getLastColumn: () => 3,
+  getRange: () => ({ getValues: () => [['status', 'submissionId', 'projectId']] }),
+  appendRow: row => writtenRows.push(row)
+});
+context.appendRow_(context.SHEETS.submissions, { submissionId: 'SUB-1', projectId: 'SSC13-CH-01', status: 'ส่งแล้ว' });
+assert.deepEqual(writtenRows[0], ['ส่งแล้ว', 'SUB-1', 'SSC13-CH-01'], 'existing Sheet header order must be respected');
+
+const files = new Map();
+let fileNumber = 0;
+function folder(name) {
+  const children = new Map();
+  return {
+    name,
+    children,
+    getFoldersByName: childName => ({ hasNext: () => children.has(childName), next: () => children.get(childName) }),
+    createFolder: childName => { const child = folder(childName); children.set(childName, child); return child; },
+    createFile: blob => {
+      const file = {
+        id: `file-${++fileNumber}`, name: blob.name, parent: null,
+        getId() { return this.id; }, getName() { return this.name; }, getUrl() { return `https://drive.google.com/file/${this.id}`; },
+        setDescription() {}, setName(value) { this.name = value; }, moveTo(target) { this.parent = target; }
+      };
+      files.set(file.id, file);
+      return file;
+    }
+  };
+}
+const rootFolder = folder('Project_Submission');
+context.storeSubmissionFile_ = realStoreSubmissionFile;
+context.DriveApp = { getFolderById: () => rootFolder, getFileById: id => files.get(id) };
+context.Utilities.base64Decode = () => Buffer.from('%PDF-1.4');
+context.Utilities.newBlob = (bytes, mime, name) => ({ name });
+const stored = context.storeSubmissionFile_(projects[0], {
+  fileData: 'pdf', fileName: 'original.pdf', fileMimeType: 'application/pdf',
+  stageId: 'progress_1', version: 2
+}, teacherA);
+assert.equal(stored.name, 'SSC13-CH-01.pdf');
+const yearFolder = [...rootFolder.children.values()][0];
+assert.equal(yearFolder.children.size, 3, 'year must have all three stage folders');
+const stageFolder = yearFolder.children.get('รายงานความก้าวหน้า');
+assert.equal(stageFolder.children.size, 2, 'stage must have approved and revision folders');
+context.moveReviewedSubmissionFile_({ driveFileId: stored.id, projectId: projects[0].projectId, stageId: 'progress_1', createdAt: new Date().toISOString() }, 'ขอแก้ไข');
+assert.equal(files.get(stored.id).parent.name, 'แก้ไขรายงานความก้าวหน้า');
+console.log('iTsis role, submission, folder and audit checks passed');
