@@ -54,7 +54,8 @@
       </div>
 
       <nav class="nav-list">
-        <button class="nav-item active" data-view="overview">ภาพรวม</button>
+        <button class="nav-item active" data-view="overview">หน้าแรก</button>
+        <button class="nav-item hidden" data-view="status">สถานะการส่งงาน</button>
         <button class="nav-item" data-view="submit">ส่งงาน</button>
         <button class="nav-item" data-view="review">ตรวจงาน</button>
         <button class="nav-item" data-view="admin">จัดการระบบ</button>
@@ -83,7 +84,7 @@
       <!-- โค้ดส่วนนี้: หน้าแสดงภาพรวม โครงงาน สถิติ และประวัติการส่งงาน -->
       <section id="overviewPanel" class="view-panel">
         <div id="statsGrid" class="stats-grid"></div>
-        <div class="two-column">
+        <div>
           <article class="glass-card panel-card">
             <div class="section-head">
               <div>
@@ -94,17 +95,15 @@
             <div id="projectList" class="card-list"></div>
           </article>
 
-          <article class="glass-card panel-card">
-            <div class="section-head">
-              <div>
-                <span class="eyebrow">Timeline</span>
-                <h2>ประวัติการส่งงาน</h2>
-              </div>
-            </div>
-            <div id="submissionList" class="timeline"></div>
-          </article>
         </div>
         <article id="notificationSummary" class="glass-card panel-card notification-summary"></article>
+      </section>
+
+      <section id="statusPanel" class="view-panel hidden">
+        <article class="glass-card panel-card wide-card">
+          <div class="section-head"><div><span class="eyebrow">Submissions</span><h2>สถานะการส่งงาน</h2><p>ตรวจดูสถานะรายโครงงานและไฟล์ที่ส่ง</p></div></div>
+          <div id="submissionList" class="timeline"></div>
+        </article>
       </section>
 
       <!-- โค้ดส่วนนี้: หน้าส่งงานของนักเรียน ใช้อัปโหลดไฟล์ PDF เท่านั้น -->

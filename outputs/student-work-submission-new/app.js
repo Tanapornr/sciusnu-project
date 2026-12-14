@@ -562,7 +562,7 @@ function render() {
     renderNotificationSummary(data.notificationSummary);
     if (user.role === 'admin') renderAdminOverview(data);
     renderProjects(projects);
-    renderSubmissions(submissions);
+    renderSubmissions(submissions, projects);
     renderAdvisorOverview(user, projects, queue);
     renderAdvisorHistory(user, submissions);
     renderAccountSettings(user);
@@ -592,7 +592,7 @@ function updateStudentNavigation(isStudent) {
     document.querySelectorAll('[data-student-extra-nav]').forEach(item => item.remove());
     const overview = nav.querySelector('[data-view="overview"]');
     const submit = nav.querySelector('[data-view="submit"]');
-    if (overview) overview.textContent = 'ภาพรวม';
+    if (overview) overview.textContent = 'หน้าแรก';
     if (submit) submit.textContent = 'ส่งงาน';
     return;
   }
@@ -716,7 +716,7 @@ function renderAdvisorNavigation(user, queue) {
   const isAdvisor = ['advisor', 'co_advisor', 'school_advisor'].includes(user.role);
   const nav = document.querySelector('.nav-list');
   if (!nav) return;
-  nav.querySelector('[data-view="overview"]').textContent = isAdvisor || user.role === 'student' ? 'หน้าแรก' : 'ภาพรวม';
+  nav.querySelector('[data-view="overview"]').textContent = 'หน้าแรก';
   nav.querySelector('[data-view="review"]').innerHTML = isAdvisor
     ? `งานรอตรวจ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
   for (const [view, label] of [['history', user.role === 'student' ? 'ประวัติส่งคืนแก้ไข' : 'ประวัติการตรวจ'], ['settings', 'ตั้งค่าบัญชี']]) {
@@ -1729,8 +1729,17 @@ function advisorBlock(label, value) {
   `;
 }
 
-function renderSubmissions(submissions) {
+function renderSubmissions(submissions, projects = []) {
   updateOverviewSubmissionTitle();
+  if (state.auth?.user?.role === 'admin') {
+    const recent = latestSubmissions(submissions);
+    elements.submissionList.innerHTML = `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>โครงงาน</th><th>รายงานความก้าวหน้า</th><th>โครงร่าง</th><th>รายงานฉบับสมบูรณ์</th><th>ไฟล์ล่าสุด</th></tr></thead><tbody>${projects.map(project => {
+      const statuses = Object.fromEntries((project.progressSteps || []).map(step => [step.processId, step.status]));
+      const latest = recent.find(item => item.projectId === project.projectId);
+      return `<tr><td><strong>${escapeHtml(project.projectId)}</strong><br><small>${escapeHtml(project.title || '')}</small></td>${['progress_1', 'proposal', 'final_report'].map(id => `<td>${adminStageStatus(statuses[id])}</td>`).join('')}<td>${latest?.fileUrl && latest.canViewFile !== false ? `<a href="${escapeAttribute(latest.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ล่าสุด</a>` : 'ยังไม่มีไฟล์'}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+    return;
+  }
   const latest = latestSubmissions(submissions);
   const stages = buildSubmissionStages(latest);
   const recent = latest.slice(0, 6);
@@ -1768,6 +1777,12 @@ function renderSubmissions(submissions) {
       ` : ''}
     </article>
   `;
+}
+
+function adminStageStatus(status) {
+  const labels = { not_started: 'ยังไม่ส่ง', in_progress: 'กำลังทำ', submitted: 'ส่งแล้ว', reviewing: 'รอตรวจ', revision: 'ส่งกลับแก้ไข', approved: 'อนุมัติแล้ว', completed: 'เสร็จแล้ว' };
+  const value = String(status || 'not_started');
+  return `<span class="pill ${value === 'revision' ? 'danger' : (['approved', 'completed'].includes(value) ? 'success' : 'warning')}">${escapeHtml(labels[value] || value)}</span>`;
 }
 
 function latestSubmissions(submissions) {
@@ -1991,9 +2006,10 @@ function applyRoleVisibility(role) {
 
   document.querySelector('[data-view="submit"]').classList.toggle('hidden', !isStudent);
   document.querySelector('[data-view="review"]').classList.toggle('hidden', !['advisor', 'co_advisor', 'school_advisor'].includes(role));
+  document.querySelector('[data-view="status"]').classList.toggle('hidden', !isAdmin);
   document.querySelector('[data-view="admin"]').classList.toggle('hidden', !isAdmin);
 
-  if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (state.view === 'admin' && !isAdmin)) {
+  if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (state.view === 'admin' && !isAdmin) || (state.view === 'status' && !isAdmin)) {
     switchView('overview');
   }
 }
