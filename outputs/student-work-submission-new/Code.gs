@@ -99,6 +99,7 @@ function route_(request) {
 
   var user = requireUser_(request.token);
   if (action === 'changePassword') return changePassword_(user, payload);
+  if (action === 'updateProfile') return updateProfile_(user, payload);
   if (action === 'updateProfilePhoto') return updateProfilePhoto_(user, payload);
   if (action === 'dashboard') return dashboard_(user);
   if (action === 'submitWork') return submitWork_(user, payload);
@@ -158,8 +159,21 @@ function changePassword_(user, payload) {
   };
 }
 
+function updateProfile_(user, payload) {
+  var email = String(payload.email || '').trim();
+  var phone = String(payload.phone || '').trim();
+  if (email && !isEmail_(email)) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+  if (phone && !/^[0-9+()\-\s]{7,20}$/.test(phone)) throw new Error('รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง');
+  updateRowById_(SHEETS.users, 'userId', user.userId, {
+    email: email,
+    phone: phone,
+    updatedAt: new Date().toISOString()
+  });
+  audit_(user.userId, 'updateProfile', user.role);
+  return { user: safeUser_(findUser_(user.userId)) };
+}
+
 function updateProfilePhoto_(user, payload) {
-  if (user.role !== 'student') throw new Error('เฉพาะนักเรียนเท่านั้นที่เปลี่ยนรูปโปรไฟล์ได้');
   if (!payload.fileData) throw new Error('กรุณาเลือกรูปภาพ');
 
   var mimeType = String(payload.fileMimeType || '').toLowerCase();
@@ -377,7 +391,7 @@ function reviewSubmission_(user, payload) {
 }
 
 function sendReminder_(user) {
-  if (['advisor', 'admin'].indexOf(user.role) === -1) {
+  if (user.role !== 'admin') {
     throw new Error('บัญชีนี้ไม่มีสิทธิ์ส่งแจ้งเตือน');
   }
 

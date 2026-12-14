@@ -167,6 +167,9 @@ function enhanceLoginView() {
 function bindEvents() {
   elements.loginForm.addEventListener('submit', handleLogin);
   elements.changePasswordForm.addEventListener('submit', handleChangePassword);
+  document.addEventListener('submit', event => {
+    if (event.target.id === 'accountSettingsForm') handleAccountSettings(event);
+  });
   elements.logoutButton.addEventListener('click', logout);
   elements.submitForm.addEventListener('submit', handleSubmitWork);
   elements.submitProject.addEventListener('change', updateSelectedProjectTitle);
@@ -247,6 +250,8 @@ function bindEvents() {
       showPasswordModal();
       return;
     }
+    const photoButton = event.target.closest('[data-change-photo]');
+    if (photoButton) triggerProfilePhotoPicker();
   });
   document.addEventListener('submit', event => {
     const form = event.target.closest('.review-decision-form');
@@ -510,6 +515,7 @@ function render() {
     : (user.email || user.userId || '-');
   renderProfileShell(user, projects);
   applyStudentShell(user.role);
+  renderAdvisorNavigation(user, queue);
 
   if (user.role === 'student') {
     renderStudentDashboard(data);
@@ -519,6 +525,8 @@ function render() {
     renderProjects(projects);
     renderSubmissions(submissions);
     renderAdvisorOverview(user, projects, queue);
+    renderAdvisorHistory(user, submissions);
+    renderAccountSettings(user);
   }
   renderReviewQueue(queue);
   renderSubmitOptions(projects);
@@ -637,7 +645,95 @@ function renderAdvisorOverview(user, projects, queue) {
   }
   const submissionCard = elements.submissionList?.closest('.panel-card');
   if (submissionCard && submissionCard.parentElement !== more) more.appendChild(submissionCard);
-  if (elements.notificationSummary?.parentElement !== more) more.appendChild(elements.notificationSummary);
+  elements.notificationSummary?.classList.add('hidden');
+  more.hidden = true;
+}
+
+function renderAdvisorNavigation(user, queue) {
+  const isAdvisor = ['advisor', 'co_advisor', 'school_advisor'].includes(user.role);
+  const nav = document.querySelector('.nav-list');
+  if (!nav) return;
+  nav.querySelector('[data-view="overview"]').textContent = isAdvisor ? 'หน้าแรก' : 'ภาพรวม';
+  nav.querySelector('[data-view="review"]').innerHTML = isAdvisor
+    ? `<span aria-hidden="true">🔔</span> งานรอตรวจ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
+  for (const [view, label] of [['history', 'ประวัติการตรวจ'], ['settings', 'ตั้งค่าบัญชี']]) {
+    let button = nav.querySelector(`[data-view="${view}"]`);
+    if (!button) {
+      button = document.createElement('button');
+      button.className = 'nav-item';
+      button.dataset.view = view;
+      button.addEventListener('click', () => switchView(view));
+      nav.appendChild(button);
+    }
+    button.textContent = label;
+    button.classList.toggle('hidden', !isAdvisor);
+  }
+  let bell = document.getElementById('reviewBell');
+  if (!bell) {
+    bell = document.createElement('button');
+    bell.id = 'reviewBell';
+    bell.type = 'button';
+    bell.className = 'review-bell';
+    bell.addEventListener('click', () => switchView('review'));
+    document.querySelector('.topbar')?.appendChild(bell);
+  }
+  bell.hidden = !isAdvisor;
+  bell.innerHTML = `🔔<span class="review-bell-count">${escapeHtml(queue.length)}</span>`;
+  bell.setAttribute('aria-label', `งานรอตรวจ ${queue.length} รายการ`);
+  if (isAdvisor) elements.workspaceSubtitle.textContent = 'ติดตามโครงงาน ตรวจงาน และดูผลการส่งแก้ไข';
+  elements.reminderButton?.classList.toggle('hidden', isAdvisor);
+  const reviewDescription = document.querySelector('#reviewPanel .section-head p');
+  if (reviewDescription && isAdvisor) reviewDescription.textContent = 'เปิดไฟล์ล่าสุด แล้วอนุมัติหรือส่งกลับให้แก้ไข';
+}
+
+function ensureAdvisorPanel(id, title) {
+  let panel = document.getElementById(`${id}Panel`);
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = `${id}Panel`;
+    panel.className = 'view-panel hidden';
+    document.getElementById('overviewPanel').after(panel);
+  }
+  panel.innerHTML = `<article class="glass-card panel-card wide-card"><div class="section-head"><div><h2>${title}</h2></div></div><div class="advisor-panel-body"></div></article>`;
+  return panel.querySelector('.advisor-panel-body');
+}
+
+function renderAdvisorHistory(user, submissions) {
+  if (!['advisor', 'co_advisor', 'school_advisor'].includes(user.role)) return;
+  const body = ensureAdvisorPanel('history', 'ประวัติการส่งงานและผลตรวจ');
+  body.innerHTML = submissions.length ? `<div class="history-list">${submissions.map(item => `
+    <article class="history-row">
+      <div><strong>${escapeHtml(item.title || item.projectTitle || item.projectId || 'งานโครงงาน')}</strong><small>${escapeHtml(item.projectId || '')} · ${escapeHtml(item.workType || '')} · ${escapeHtml(formatDate(item.createdAt || item.updatedAt))}</small></div>
+      <span class="pill ${statusClass(item.status)}">${escapeHtml(displaySubmissionStatus(item.status))}</span>
+      ${item.reviewerNote ? `<p>คำแนะนำจากอาจารย์: ${escapeHtml(item.reviewerNote)}</p>` : ''}
+      ${item.canViewFile !== false && item.fileUrl ? `<a href="${escapeAttribute(item.fileUrl)}" target="_blank" rel="noopener">เปิดไฟล์ที่ส่ง</a>` : ''}
+    </article>`).join('')}</div>` : emptyState('ยังไม่มีประวัติการส่งงาน');
+}
+
+function renderAccountSettings(user) {
+  if (!['advisor', 'co_advisor', 'school_advisor'].includes(user.role)) return;
+  const body = ensureAdvisorPanel('settings', 'ตั้งค่าบัญชี');
+  body.innerHTML = `<div class="settings-profile">${avatarMarkup(user.photoUrl, user.name, 'settings-avatar')}<div><strong>${escapeHtml(user.name || '')}</strong><small>${escapeHtml(roleText[user.role] || '')}</small><button type="button" class="secondary-button" data-change-photo>เปลี่ยนรูป</button></div></div>
+    <form id="accountSettingsForm" class="settings-form"><label>อีเมล<input name="email" type="email" value="${escapeAttribute(user.email || '')}" autocomplete="email"></label><label>เบอร์โทรศัพท์<input name="phone" type="tel" value="${escapeAttribute(user.phone || '')}" autocomplete="tel"></label><button class="primary-button" type="submit">บันทึกข้อมูลติดต่อ</button></form>
+    <div class="settings-password"><div><strong>รหัสผ่าน</strong><p>เปลี่ยนรหัสผ่านสำหรับเข้าระบบ</p></div><button type="button" class="secondary-button" data-open-password-modal>เปลี่ยนรหัสผ่าน</button></div>`;
+}
+
+async function handleAccountSettings(event) {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector('[type="submit"]');
+  setBusy(button, true, 'กำลังบันทึก...');
+  try {
+    const result = await api('updateProfile', { email: form.elements.email.value.trim(), phone: form.elements.phone.value.trim() });
+    state.auth.user = result.user;
+    if (state.dashboard) state.dashboard.user = result.user;
+    saveAuth(state.auth);
+    render();
+    toast('บันทึกข้อมูลติดต่อแล้ว');
+  } catch (error) {
+    toast(error.message, true);
+    setBusy(button, false, 'บันทึกข้อมูลติดต่อ');
+  }
 }
 
 function renderNotificationSummary(summary) {
@@ -1669,7 +1765,7 @@ function applyRoleVisibility(role) {
   const isAdmin = role === 'admin';
 
   document.querySelector('[data-view="submit"]').classList.toggle('hidden', !isStudent);
-  document.querySelector('[data-view="review"]').classList.toggle('hidden', !isReviewer);
+  document.querySelector('[data-view="review"]').classList.toggle('hidden', !['advisor', 'co_advisor', 'school_advisor'].includes(role));
   document.querySelector('[data-view="admin"]').classList.toggle('hidden', !isAdmin);
 
   if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (state.view === 'admin' && !isAdmin)) {
@@ -1712,7 +1808,7 @@ async function api(action, payload = {}) {
 
 function triggerProfilePhotoPicker() {
   const user = state.auth?.user;
-  if (!user || user.role !== 'student') return;
+  if (!user) return;
   const input = document.getElementById('profilePhotoInput');
   if (input) input.click();
 }
@@ -2146,8 +2242,19 @@ async function demoApi(action, payload) {
 
   if (action === 'updateProfilePhoto') {
     const user = findDemoUser(store, state.auth.user.userId);
-    if (!user || user.role !== 'student') throw new Error('เฉพาะนักเรียนเท่านั้นที่เปลี่ยนรูปโปรไฟล์ได้');
+    if (!user) throw new Error('ไม่พบบัญชีผู้ใช้');
     user.photoUrl = `data:${payload.fileMimeType || 'image/jpeg'};base64,${payload.fileData}`;
+    setDemoStore(store);
+    const { password, ...safeUser } = user;
+    return { user: safeUser };
+  }
+
+  if (action === 'updateProfile') {
+    const user = findDemoUser(store, state.auth.user.userId);
+    if (!user) throw new Error('ไม่พบบัญชีผู้ใช้');
+    if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+    user.email = payload.email || '';
+    user.phone = payload.phone || '';
     setDemoStore(store);
     const { password, ...safeUser } = user;
     return { user: safeUser };
@@ -2208,6 +2315,7 @@ async function demoApi(action, payload) {
   }
 
   if (action === 'sendReminder') {
+    if (state.auth.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบเท่านั้นที่ส่งอีเมลเตือนได้');
     return { count: demoDashboard(store, state.auth.user).reviewQueue.length };
   }
 

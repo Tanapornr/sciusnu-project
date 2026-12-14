@@ -94,6 +94,14 @@ context.storeSubmissionFile_ = () => ({ url: 'https://drive.google.com/file/test
 context.markProjectProgressFromSubmission_ = () => {};
 context.updateRowById_ = () => {};
 context.notifyReviewers_ = () => {};
+assert.throws(() => context.updateProfile_(teacherA, { email: 'bad-address', phone: '055123456' }), /อีเมล/);
+assert.throws(() => context.updateProfile_(teacherA, { email: 'teacher@nu.ac.th', phone: 'bad-phone' }), /เบอร์โทร/);
+let savedProfile;
+context.updateRowById_ = (sheet, key, id, values) => { savedProfile = { sheet, key, id, values }; };
+context.findUser_ = id => ({ userId: id, role: 'advisor', name: 'อาจารย์', ...savedProfile.values });
+assert.equal(context.updateProfile_(teacherA, { email: 'teacher@nu.ac.th', phone: '055123456' }).user.email, 'teacher@nu.ac.th');
+assert.equal(savedProfile.id, 'teacher-a');
+context.updateRowById_ = () => {};
 for (const studentId of ['111', '222']) {
   rows.Submissions = [];
   const result = context.submitWork_({ role: 'student', studentId, userId: studentId, name: studentId }, {
