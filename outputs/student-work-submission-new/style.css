@@ -4529,8 +4529,17 @@ body, button, input, select, textarea, table {
 .student-home-deadline > strong { display: block; margin: .8rem 0 .2rem; color: #292929; font-size: 1.4rem; }
 .student-home-bottom button { padding: 0; border: 0; background: none; color: #b74715; font-weight: 850; cursor: pointer; }
 .student-home-bottom button span { margin-left: .3rem; }
-.student-home-people { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; margin: .2rem 0 1rem; }
+.student-home-people { display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); gap: .85rem; margin: .2rem 0 1rem; }
 .student-home-people-card { min-width: 0; padding: 1.25rem 1.45rem; border: 1px solid #e5e2de; border-radius: 20px; background: #fff; }
+.student-home-team-card { display: flex; flex-direction: column; border-color: #f3d5c2; background: linear-gradient(145deg,#fff9f5 0%,#fff 72%); }
+.student-home-team-card .student-home-people-list { display: flex; flex: 1; align-items: center; }
+.student-home-team-card .student-home-person { padding: 1rem; border: 1px solid #f0d4c2; border-radius: 17px; background: #fff; box-shadow: 0 8px 24px rgba(143,73,34,.06); }
+.student-home-team-card .student-home-person:hover, .student-home-team-card .student-home-person:focus-visible { background: #fff4ec; }
+.student-home-team-card .student-home-avatar { width: 60px; height: 60px; font-size: 1.15rem; }
+.student-home-team-card .student-home-person strong { font-size: 1rem; }
+.student-home-team-card .student-home-person small { margin-top: .2rem; color: #a95326; font-weight: 750; }
+.student-home-team-foot { display: flex; align-items: center; gap: .4rem; margin-top: .8rem; padding-top: .85rem; border-top: 1px solid #f3e5dc; color: #8a6a5a; font-size: .78rem; }
+.student-home-team-foot strong { color: #a84417; }
 .student-home-people-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; }
 .student-home-people-head span { color: #303030; font-size: 1rem; font-weight: 850; }
 .student-home-people-head small { color: #85817d; }

@@ -888,7 +888,7 @@ function studentHomePeople(project, user) {
   const studentRows = classmates.map(({ student, index }) => studentHomePerson(student, index, 'student', 'เพื่อนร่วมโครงงาน')).join('');
   const advisorRows = advisors.map((advisor, index) => studentHomePerson(advisor, index, 'advisor', advisor.role || 'อาจารย์ที่ปรึกษา')).join('');
   return `<section class="student-home-people" aria-label="คนในโครงงาน">
-    <article class="student-home-people-card"><div class="student-home-people-head"><span>สมาชิกในกลุ่ม</span><small>${escapeHtml(classmates.length)} คน</small></div><div class="student-home-people-list">${studentRows || '<p>ยังไม่มีเพื่อนร่วมโครงงาน</p>'}</div></article>
+    <article class="student-home-people-card student-home-team-card"><div class="student-home-people-head"><span>สมาชิกในกลุ่ม</span><small>${escapeHtml(classmates.length)} คน</small></div><div class="student-home-people-list">${studentRows || '<p>ยังไม่มีเพื่อนร่วมโครงงาน</p>'}</div><div class="student-home-team-foot">ทำโครงงานร่วมกัน <strong>${escapeHtml(project.projectId)}</strong></div></article>
     <article class="student-home-people-card"><div class="student-home-people-head"><span>อาจารย์ที่ปรึกษา</span><small>${escapeHtml(advisors.length)} คน</small></div><div class="student-home-people-list">${advisorRows || '<p>ยังไม่มีข้อมูลอาจารย์</p>'}</div></article>
   </section>`;
 }
