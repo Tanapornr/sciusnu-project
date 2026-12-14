@@ -4567,16 +4567,25 @@ body, button, input, select, textarea, table {
 .admin-metrics small { color: #8a4729; font-weight: 800; }
 .admin-metrics strong { color: #d45117; font-size: 2.2rem; line-height: 1.1; }
 .admin-metrics span { color: #6c6966; font-size: .84rem; }
-.admin-table-wrap { overflow-x: auto; border: 1px solid #e8e1dc; border-radius: 14px; }
+.admin-table-wrap { max-height: 420px; overflow: auto; border: 1px solid #e8e1dc; border-radius: 14px; }
 .admin-table { width: 100%; border-collapse: collapse; }
 .admin-table th, .admin-table td { padding: .8rem; border-bottom: 1px solid #ebe6e2; text-align: left; vertical-align: top; }
-.admin-table th { background: #f8f4f1; color: #5e5149; font-size: .8rem; }
+.admin-table th { position: sticky; top: 0; background: #f8f4f1; color: #5e5149; font-size: .8rem; }
 .admin-table tr:last-child td { border-bottom: 0; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.admin-actions a { padding: .65rem .85rem; border: 1px solid #efd9cb; border-radius: 11px; color: #b74817; background: #fff8f4; font-size: .82rem; font-weight: 800; text-decoration: none; }
+.admin-actions a:hover { background: #ffeddf; }
+.agent-showcase { margin-top: 1.5rem; padding: 1.25rem; border-radius: 18px; background: linear-gradient(135deg,#fff5ed,#fff); border: 1px solid #edd6c7; }
+.agent-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .65rem; }
+.agent-steps > div { display: grid; gap: .4rem; padding: .9rem; border: 1px solid #ead9cd; border-radius: 13px; background: #fff; }
+.agent-steps b { color: #d55016; font-size: .72rem; }
+.agent-steps strong { color: #303030; font-size: .9rem; }
+.agent-steps small { color: #6d6966; line-height: 1.45; }
 .agent-code { margin-top: 1.5rem; padding: 1rem; border: 1px solid #eadfd8; border-radius: 14px; background: #fffaf7; }
 .agent-code summary { color: #b84717; font-weight: 800; cursor: pointer; }
 .agent-code pre { overflow-x: auto; padding: 1rem; border-radius: 10px; background: #25282b; color: #f9f6f2; font-size: .8rem; }
 .calendar-save-link { color: #bd4815; font-size: .8rem; font-weight: 800; white-space: nowrap; }
 .student-calendar-item { grid-template-columns: 52px minmax(0,1fr) auto; }
-@media (max-width: 760px) { .admin-metrics { grid-template-columns: 1fr; } .student-calendar-item { grid-template-columns: 52px minmax(0,1fr); } .calendar-save-link { grid-column: 2; } }
+@media (max-width: 760px) { .admin-metrics, .agent-steps { grid-template-columns: 1fr; } .student-calendar-item { grid-template-columns: 52px minmax(0,1fr); } .calendar-save-link { grid-column: 2; } }
 .settings-password p { margin: .2rem 0 0; color: #666; }
 @media (max-width: 680px) { .settings-form { grid-template-columns: 1fr; } .settings-password { align-items: start; flex-direction: column; } }

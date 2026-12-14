@@ -843,7 +843,8 @@ function renderAdminOverview(data) {
   const summary = data.notificationSummary || {};
   const missingEmails = new Set(projects.flatMap(project => project.students || []).filter(student => !student.email).map(student => student.studentId)).size;
   target.innerHTML = `
-    <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน</h2><p>ข้อมูลจากโครงงานและบันทึกการแจ้งเตือนใน Google Sheets</p></div></div>
+    <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน ${projects.length} โครงงาน</h2><p>${isDemoMode() ? 'ข้อมูลจำลอง 30 โครงงาน / 60 นิสิต สำหรับสาธิต ไม่มีการส่งอีเมลจริง' : 'ข้อมูลโครงงานและบันทึกการแจ้งเตือนจริงจาก Google Sheets'}</p></div></div>
+    <div class="admin-actions"><a href="#deadlineForm">กำหนดวันส่งและ Calendar</a><a href="#userForm">เพิ่มบัญชี / อีเมลนิสิต</a><a href="#projectForm">เพิ่มโครงงานและที่ปรึกษา</a><a href="#scanDeadlinesButton">ทดสอบ Agent แจ้งเตือน</a></div>
     <div class="admin-metrics">
       <div><small>ส่งแจ้งเตือนแล้ว</small><strong>${escapeHtml(summary.people || 0)}</strong><span>ผู้รับไม่ซ้ำ · ${escapeHtml(summary.deliveries || 0)} อีเมล</span></div>
       <div><small>ยังไม่ได้ส่งงานระยะปัจจุบัน</small><strong>${notSubmittedIds.size}</strong><span>${notSubmitted.length} โครงงาน</span></div>
@@ -854,12 +855,19 @@ function renderAdminOverview(data) {
     <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>รหัสโครงงาน</th><th>โครงงาน</th><th>งานที่ต้องส่ง</th><th>นิสิต</th><th>กำหนดส่ง</th></tr></thead><tbody>
       ${missing.map(project => `<tr><td><strong>${escapeHtml(project.projectId)}</strong></td><td>${escapeHtml(project.title || '-')}</td><td>${escapeHtml(project.progressCurrent.title || '-')}<br><small>${project.progressCurrent.status === 'revision' ? 'รอส่งฉบับแก้ไข' : 'ยังไม่ได้ส่ง'}</small></td><td>${escapeHtml((project.students || []).map(student => student.name).join(', ') || project.studentNames || '-')}</td><td>${escapeHtml(project.progressCurrent.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด')}</td></tr>`).join('') || '<tr><td colspan="5">ไม่มีโครงงานที่รอส่ง</td></tr>'}
     </tbody></table></div>
-    <details class="agent-code"><summary>ดูตัวอย่างโค้ด Agent แจ้งเตือน 7 และ 3 วัน</summary><p>โค้ดจริงอยู่ใน <code>Code.gs → runDeadlineNotifications()</code> Agent ตรวจวันและส่งอีเมลเท่านั้น อาจารย์เป็นผู้อนุมัติงาน</p><pre><code>if (['approved', 'completed'].includes(progress.status)) return;
-if (![7, 3].includes(daysBefore)) return;
-if (sentIds[notificationId]) return;
-const recipients = deadlineRecipients_(project, users);
-recipients.forEach(person => MailApp.sendEmail(person.email, subject, body));
-appendRow_(SHEETS.deadlineNotifications, { notificationId, recipients, sentAt });</code></pre></details>
+    <section class="agent-showcase"><div class="section-head"><div><span class="eyebrow">Notification Agent</span><h3>Agent ติดตามกำหนดส่งทำงานอย่างไร</h3><p>ทำงานตามกฎที่กำหนด ไม่ใช้ AI ตัดสินใจตรวจรับหรืออนุมัติงาน</p></div></div>
+      <div class="agent-steps"><div><b>01 · Observe</b><strong>อ่านกำหนดส่ง</strong><small>อ่านสถานะและวันที่จากชีต</small></div><div><b>02 · Decide</b><strong>คัดงานที่ต้องเตือน</strong><small>ยังไม่อนุมัติ · เหลือ 7 หรือ 3 วัน · ไม่เคยส่งซ้ำ</small></div><div><b>03 · Act</b><strong>ส่งอีเมล</strong><small>ส่งไปยังผู้รับที่มีอีเมลจริง</small></div><div><b>04 · Remember</b><strong>บันทึกผล</strong><small>เก็บผู้รับและเวลาในชีต</small></div></div>
+      <details class="agent-code"><summary>แสดงตัวอย่างโค้ด Agent สำหรับอธิบายอาจารย์</summary><p>โค้ดจริง: <a href="https://github.com/Tanapornr/sciusnu-project/blob/main/outputs/student-work-submission-new/Code.gs" target="_blank" rel="noopener">Code.gs → runDeadlineNotifications()</a> · อาจารย์เป็นผู้อนุมัติงาน</p><pre><code>// Observe: สแกนเฉพาะงานที่ยังไม่อนุมัติ
+if (!progress.dueDate || ['approved', 'completed'].indexOf(progress.status) !== -1) return;
+// Decide: เตือนก่อนกำหนด 7/3 วัน และกันการส่งซ้ำ
+if ([7, 3].indexOf(daysBefore) === -1 || sentIds[notificationId]) return;
+var recipients = deadlineRecipients_(project, users);
+if (!recipients.length) return;
+// Act: ส่งอีเมลถึงผู้รับที่มีอีเมลจริง
+recipients.forEach(function (recipient) { MailApp.sendEmail(recipient.email, subject, body); });
+// Remember: บันทึกการแจ้งเตือนเพื่อแสดงบน Dashboard
+appendRow_(SHEETS.deadlineNotifications, { notificationId: notificationId, recipients: emails, sentAt: now });</code></pre></details>
+    </section>
   `;
 }
 
@@ -2381,7 +2389,8 @@ function getDemoStore() {
   const existing = localStorage.getItem(DEMO_KEY);
   if (existing) {
     const data = JSON.parse(existing);
-    if (addDemoReviewHistory(data)) setDemoStore(data);
+    const changed = addDemoReviewHistory(data);
+    if (ensureDemoThirtyProjects(data) || changed) setDemoStore(data);
     return data;
   }
 
@@ -2436,8 +2445,33 @@ function getDemoStore() {
     ]
   };
   addDemoReviewHistory(data);
+  ensureDemoThirtyProjects(data);
   localStorage.setItem(DEMO_KEY, JSON.stringify(data));
   return data;
+}
+
+function ensureDemoThirtyProjects(data) {
+  if (data.projects.some(project => project.projectId === 'SSC13-CH-03')) return false;
+  const dueIn = days => new Date(Date.now() + days * 86400000).toISOString();
+  const branches = ['CH', 'SE', 'FD', 'MMA'];
+  for (let index = 0; index < 28; index += 1) {
+    const projectId = `SSC13-${branches[index % branches.length]}-${String(Math.floor(index / 4) + 3).padStart(2, '0')}`;
+    const studentIds = [String(68990001 + index * 2), String(68990002 + index * 2)];
+    studentIds.forEach((studentId, member) => data.users.push({
+      userId: studentId, studentId, password: '1234', role: 'student',
+      name: `นิสิตสาธิต ${index + 1}-${member + 1}`, email: '', mustChangePassword: false
+    }));
+    data.projects.push({
+      projectId, title: `โครงงานสาธิต ${branches[index % branches.length]} ลำดับ ${index + 1}`,
+      studentIds: studentIds.join(','), studentNames: studentIds.map((_, member) => `นิสิตสาธิต ${index + 1}-${member + 1}`).join(','),
+      advisorId: index % 2 ? 'advisor@example.com' : 'coadvisor@example.com',
+      coAdvisorId: index % 2 ? 'coadvisor@example.com' : 'advisor@example.com',
+      school: branches[index % branches.length], dueDate: dueIn(45 + index),
+      deadlines: { progress_1: dueIn(10 + index), proposal: dueIn(25 + index), final_report: dueIn(45 + index) },
+      status: 'กำลังดำเนินการ'
+    });
+  }
+  return true;
 }
 
 function addDemoReviewHistory(data) {
