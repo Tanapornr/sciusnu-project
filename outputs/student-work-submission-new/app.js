@@ -702,7 +702,7 @@ function renderAdvisorNavigation(user, queue) {
   nav.querySelector('[data-view="overview"]').textContent = isAdvisor || user.role === 'student' ? 'หน้าแรก' : 'ภาพรวม';
   nav.querySelector('[data-view="review"]').innerHTML = isAdvisor
     ? `งานรอตรวจ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
-  for (const [view, label] of [['history', 'ประวัติการตรวจ'], ['settings', 'ตั้งค่าบัญชี']]) {
+  for (const [view, label] of [['history', user.role === 'student' ? 'ประวัติส่งคืนแก้ไข' : 'ประวัติการตรวจ'], ['settings', 'ตั้งค่าบัญชี']]) {
     let button = nav.querySelector(`[data-view="${view}"]`);
     if (!button) {
       button = document.createElement('button');
@@ -1300,7 +1300,7 @@ function studentSubmissionTable(submissions, project) {
   const rows = studentSubmissionRows(submissions, project);
   return `
     <article class="student-card student-submission-card">
-      <h2>รายการส่งงานล่าสุด</h2>
+      <h2>งานทั้ง 3 ระยะ</h2>
       <div class="student-table-wrap">
         <table class="student-submission-table">
           <thead>
