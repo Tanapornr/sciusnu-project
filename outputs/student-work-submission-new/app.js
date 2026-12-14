@@ -553,6 +553,7 @@ function render() {
     renderStudentDashboard(data);
     renderStudentHistory(projects, submissions);
     renderAccountSettings(user);
+    renderStudentNavigationBadges(projects, submissions);
   } else {
     renderStats(data.stats || deriveStats(projects, submissions, queue));
     renderNotificationSummary(data.notificationSummary);
@@ -615,6 +616,18 @@ function updateStudentNavigation(isStudent) {
     button.textContent = label;
     button.classList.remove('hidden');
   }
+}
+
+function renderStudentNavigationBadges(projects, submissions) {
+  const workButton = document.querySelector('.nav-list [data-view="submit"]');
+  const historyButton = document.querySelector('.nav-list [data-view="history"]');
+  const needsAction = projects.some(project => {
+    const step = project.progressCurrent || {};
+    return step.processId && !['submitted', 'reviewing', 'approved', 'completed'].includes(step.status);
+  });
+  const revisions = latestSubmissions(submissions).filter(item => item.status === 'ขอแก้ไข').length;
+  if (workButton) workButton.innerHTML = `งานที่ต้องส่ง${needsAction ? '<span class="student-nav-task" aria-label="มีงานที่ต้องทำ">ต้องทำ</span>' : ''}`;
+  if (historyButton) historyButton.innerHTML = `ประวัติส่งคืนแก้ไข${revisions ? `<span class="student-nav-revisions" aria-label="งานที่ต้องแก้ไข ${revisions} รายการ">${escapeHtml(revisions)}</span>` : ''}`;
 }
 
 function updateStudentBrand(isStudent) {

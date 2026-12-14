@@ -4443,6 +4443,11 @@ body, button, input, select, textarea, table {
 /* Advisor navigation and account pages */
 .nav-count { margin-left: auto; min-width: 25px; padding: .12rem .4rem; border-radius: 999px; background: #fff0e7; color: #a53c0f; text-align: center; font-size: .78rem; font-weight: 900; }
 .nav-item.active .nav-count { background: #e65b16; color: #fff; }
+.student-nav-task, .student-nav-revisions { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: auto; font-size: .72rem; font-weight: 850; line-height: 1; }
+.student-nav-task { padding: .38rem .58rem; border-radius: 999px; background: #fff0e7; color: #a84417; }
+.student-nav-revisions { min-width: 23px; height: 23px; padding: 0 .35rem; border-radius: 999px; background: #e65b16; color: #fff; }
+.student-shell .nav-item.active .student-nav-task { background: #e65b16; color: #fff; }
+.student-shell .nav-item.active .student-nav-revisions { background: #a53c0f; }
 .history-list { display: grid; gap: .7rem; }
 .history-row { display: flex; align-items: start; flex-wrap: wrap; gap: .5rem 1rem; padding: 1rem; border: 1px solid #dededc; border-radius: 14px; background: #fff; }
 .history-row > div { flex: 1 1 240px; }
