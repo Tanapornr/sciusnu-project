@@ -4357,6 +4357,10 @@ body, body.student-page { background: #f1f1f0; color: var(--ink); }
 .sat-brand strong { color: #d95316; }
 .sat-brand small { color: #555; }
 .sidebar-logo { display: block; flex: none; width: 86px; height: 43px; object-fit: cover; object-position: left center; }
+.login-brand-logos, .sidebar-logos { display: flex; flex: none; align-items: center; gap: 8px; }
+.login-brand-logos img { display: block; width: 72px; height: 72px; object-fit: contain; }
+.sidebar-logos { gap: 5px; }
+.sidebar-logos img { display: block; width: 43px; height: 43px; object-fit: contain; }
 .brand-line, .student-shell .brand-line { display: flex; gap: .65rem; align-items: center; }
 .brand-line > div { display: block; min-width: 0; }
 .brand-line strong, .student-shell .brand-line strong { color: #b74715; font-size: 1.04rem; white-space: nowrap; }
@@ -4410,7 +4414,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .next-action-card button { flex: none; min-height: 42px; padding: .55rem 1rem; border: 0; border-radius: 12px; color: #fff; background: #e65b16; font-weight: 800; }
 .next-action-card.is-waiting { border-color: #dbdcdd; border-left-color: #7a7c80; background: #fafafa; }
 .next-action-card.is-waiting span { color: #626469; }
-@media (max-width: 680px) { .sat-brand { gap: .65rem; } .login-brand-logo { width: 112px; height: 55px; } .sat-brand strong { font-size: 1.15rem; } .sat-brand small { font-size: .67rem; } }
+@media (max-width: 680px) { .sat-brand { gap: .65rem; } .login-brand-logos img { width: 48px; height: 48px; } .sat-brand strong { font-size: 1.15rem; } .sat-brand small { font-size: .67rem; } }
 @media (max-width: 680px) { .next-action-card { align-items: stretch; flex-direction: column; } .next-action-card button { width: 100%; } }
 
 /* WebKit maps the system family to the native iOS typeface; other systems use their UI font. */

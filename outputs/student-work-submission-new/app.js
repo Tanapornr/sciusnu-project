@@ -129,7 +129,7 @@ function enhanceLoginView() {
   if (!hero || !loginCard || loginCard.dataset.enhanced === 'true') return;
 
   hero.innerHTML = `
-    <div class="sat-brand"><img class="login-brand-logo" src="logo-banner-scius.png" alt="โลโก้โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร"><div><strong>โครงการ วมว.</strong><small>ศูนย์มหาวิทยาลัยนเรศวร · SCIUS:NU</small></div></div>
+    <div class="sat-brand"><span class="login-brand-logos"><img src="logo-scius-original.png" alt="โลโก้ วมว."><img src="logo-nu-original.png" alt="โลโก้มหาวิทยาลัยนเรศวร"></span><div><strong>โครงการ วมว.</strong><small>ศูนย์มหาวิทยาลัยนเรศวร · SCIUS:NU</small></div></div>
     <div class="login-hero-copy">
       <h1>
         <span>ระบบสารสนเทศเพื่อติดตาม</span>

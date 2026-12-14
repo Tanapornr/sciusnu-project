@@ -11,6 +11,8 @@ const files = [
   'admin.html',
   'style.css',
   'logo-banner-scius.png',
+  'logo-scius-original.png',
+  'logo-nu-original.png',
   'app.js',
   'config.js'
 ];
