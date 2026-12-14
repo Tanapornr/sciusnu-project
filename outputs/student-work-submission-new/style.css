@@ -4562,7 +4562,7 @@ body, button, input, select, textarea, table {
 @media (max-width: 760px) { .student-home-bottom, .student-home-people { grid-template-columns: 1fr; } .student-home-metrics { gap: .5rem; } .student-home-metrics article { display: grid; padding: .9rem; } .student-page .student-greeting { align-items: start; } .student-home-id { display: none; } }
 .settings-password { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid #e4e1de; }
 .admin-overview { margin-bottom: 1rem; }
-.admin-metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .8rem; margin: 1.3rem 0 1.5rem; }
+.admin-metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .8rem; margin: 1.3rem 0 1.5rem; }
 .admin-metrics > div { display: grid; gap: .3rem; padding: 1.1rem; border: 1px solid #eadfd8; border-radius: 17px; background: #fffaf7; }
 .admin-metrics small { color: #8a4729; font-weight: 800; }
 .admin-metrics strong { color: #d45117; font-size: 2.2rem; line-height: 1.1; }

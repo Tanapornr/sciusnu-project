@@ -834,21 +834,25 @@ function renderAdminOverview(data) {
   const projects = data.projects || [];
   const missing = projects.filter(project => {
     const step = project.progressCurrent || {};
-    return step.processId && ['not_started', 'in_progress'].includes(step.status);
+    return step.processId && ['not_started', 'in_progress', 'revision'].includes(step.status);
   });
-  const studentIds = new Set(missing.flatMap(project => splitValues(project.studentIds)));
+  const notSubmitted = projects.filter(project => ['not_started', 'in_progress'].includes(project.progressCurrent?.status));
+  const needsRevision = projects.filter(project => project.progressCurrent?.status === 'revision');
+  const notSubmittedIds = new Set(notSubmitted.flatMap(project => splitValues(project.studentIds)));
+  const revisionIds = new Set(needsRevision.flatMap(project => splitValues(project.studentIds)));
   const summary = data.notificationSummary || {};
   const missingEmails = new Set(projects.flatMap(project => project.students || []).filter(student => !student.email).map(student => student.studentId)).size;
   target.innerHTML = `
     <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน</h2><p>ข้อมูลจากโครงงานและบันทึกการแจ้งเตือนใน Google Sheets</p></div></div>
     <div class="admin-metrics">
       <div><small>ส่งแจ้งเตือนแล้ว</small><strong>${escapeHtml(summary.people || 0)}</strong><span>ผู้รับไม่ซ้ำ · ${escapeHtml(summary.deliveries || 0)} อีเมล</span></div>
-      <div><small>ยังไม่ได้ส่งงานระยะปัจจุบัน</small><strong>${studentIds.size}</strong><span>${missing.length} โครงงาน</span></div>
+      <div><small>ยังไม่ได้ส่งงานระยะปัจจุบัน</small><strong>${notSubmittedIds.size}</strong><span>${notSubmitted.length} โครงงาน</span></div>
+      <div><small>รอส่งฉบับแก้ไข</small><strong>${revisionIds.size}</strong><span>${needsRevision.length} โครงงาน</span></div>
       <div><small>ยังไม่มีอีเมลในข้อมูลโครงงาน</small><strong>${missingEmails}</strong><span>ต้องเติมอีเมล NU ก่อนส่งคำเชิญ</span></div>
     </div>
-    <h3>โครงงานที่ยังไม่ได้ส่งงานระยะปัจจุบัน</h3>
+    <h3>โครงงานที่รอส่งงานหรือส่งฉบับแก้ไข</h3>
     <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>รหัสโครงงาน</th><th>โครงงาน</th><th>งานที่ต้องส่ง</th><th>นิสิต</th><th>กำหนดส่ง</th></tr></thead><tbody>
-      ${missing.map(project => `<tr><td><strong>${escapeHtml(project.projectId)}</strong></td><td>${escapeHtml(project.title || '-')}</td><td>${escapeHtml(project.progressCurrent.title || '-')}</td><td>${escapeHtml((project.students || []).map(student => student.name).join(', ') || project.studentNames || '-')}</td><td>${escapeHtml(project.progressCurrent.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด')}</td></tr>`).join('') || '<tr><td colspan="5">ไม่มีโครงงานที่รอส่ง</td></tr>'}
+      ${missing.map(project => `<tr><td><strong>${escapeHtml(project.projectId)}</strong></td><td>${escapeHtml(project.title || '-')}</td><td>${escapeHtml(project.progressCurrent.title || '-')}<br><small>${project.progressCurrent.status === 'revision' ? 'รอส่งฉบับแก้ไข' : 'ยังไม่ได้ส่ง'}</small></td><td>${escapeHtml((project.students || []).map(student => student.name).join(', ') || project.studentNames || '-')}</td><td>${escapeHtml(project.progressCurrent.dueDate ? formatDate(project.progressCurrent.dueDate) : 'ยังไม่กำหนด')}</td></tr>`).join('') || '<tr><td colspan="5">ไม่มีโครงงานที่รอส่ง</td></tr>'}
     </tbody></table></div>
     <details class="agent-code"><summary>ดูตัวอย่างโค้ด Agent แจ้งเตือน 7 และ 3 วัน</summary><p>โค้ดจริงอยู่ใน <code>Code.gs → runDeadlineNotifications()</code> Agent ตรวจวันและส่งอีเมลเท่านั้น อาจารย์เป็นผู้อนุมัติงาน</p><pre><code>if (['approved', 'completed'].includes(progress.status)) return;
 if (![7, 3].includes(daysBefore)) return;
