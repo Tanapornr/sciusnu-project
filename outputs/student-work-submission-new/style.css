@@ -4529,7 +4529,7 @@ body, button, input, select, textarea, table {
 .student-home-deadline > strong { display: block; margin: .8rem 0 .2rem; color: #292929; font-size: 1.4rem; }
 .student-home-bottom button { padding: 0; border: 0; background: none; color: #b74715; font-weight: 850; cursor: pointer; }
 .student-home-bottom button span { margin-left: .3rem; }
-.student-home-people { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; margin-top: .85rem; }
+.student-home-people { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; margin: .2rem 0 1rem; }
 .student-home-people-card { min-width: 0; padding: 1.25rem 1.45rem; border: 1px solid #e5e2de; border-radius: 20px; background: #fff; }
 .student-home-people-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; }
 .student-home-people-head span { color: #303030; font-size: 1rem; font-weight: 850; }

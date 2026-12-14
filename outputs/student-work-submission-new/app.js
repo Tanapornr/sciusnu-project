@@ -843,6 +843,7 @@ function renderStudentDashboard(data) {
         <span class="student-home-id">${escapeHtml(user.studentId || user.userId || '')}</span>
       </section>
 
+      ${studentHomePeople(project, user)}
       ${studentNextAction(project, submissions)}
       <section class="student-home-metrics" aria-label="สรุปงาน">
         <article><span>ส่งแล้ว</span><strong>${escapeHtml(summary.sent)}</strong><small>รายการ</small></article>
@@ -863,7 +864,6 @@ function renderStudentDashboard(data) {
           <button type="button" data-switch-view="submit">ไปหน้างานที่ต้องส่ง <span aria-hidden="true">→</span></button>
         </article>
       </section>
-      ${studentHomePeople(project, user)}
     </div>
   `;
   const submitPanel = document.getElementById('submitPanel');
@@ -881,13 +881,14 @@ function studentHomePeople(project, user) {
   const students = projectStudentsForDashboard(project, user);
   const advisors = projectAdvisorsForDashboard(project);
   const currentId = String(user.studentId || user.userId || '');
-  const studentRows = students.map((student, index) => {
-    const isCurrent = currentId && String(student.studentId || student.userId || '') === currentId;
-    return studentHomePerson(student, index, 'student', isCurrent ? 'คุณ' : 'สมาชิกในกลุ่ม');
-  }).join('');
+  const classmates = students.map((student, index) => ({ student, index })).filter(({ student }) => {
+    const studentId = String(student.studentId || student.userId || '');
+    return currentId && studentId ? studentId !== currentId : String(student.name || '').trim() !== String(user.name || '').trim();
+  });
+  const studentRows = classmates.map(({ student, index }) => studentHomePerson(student, index, 'student', 'เพื่อนร่วมโครงงาน')).join('');
   const advisorRows = advisors.map((advisor, index) => studentHomePerson(advisor, index, 'advisor', advisor.role || 'อาจารย์ที่ปรึกษา')).join('');
   return `<section class="student-home-people" aria-label="คนในโครงงาน">
-    <article class="student-home-people-card"><div class="student-home-people-head"><span>สมาชิกในกลุ่ม</span><small>${escapeHtml(students.length)} คน</small></div><div class="student-home-people-list">${studentRows || '<p>ยังไม่มีข้อมูลสมาชิก</p>'}</div></article>
+    <article class="student-home-people-card"><div class="student-home-people-head"><span>สมาชิกในกลุ่ม</span><small>${escapeHtml(classmates.length)} คน</small></div><div class="student-home-people-list">${studentRows || '<p>ยังไม่มีเพื่อนร่วมโครงงาน</p>'}</div></article>
     <article class="student-home-people-card"><div class="student-home-people-head"><span>อาจารย์ที่ปรึกษา</span><small>${escapeHtml(advisors.length)} คน</small></div><div class="student-home-people-list">${advisorRows || '<p>ยังไม่มีข้อมูลอาจารย์</p>'}</div></article>
   </section>`;
 }
