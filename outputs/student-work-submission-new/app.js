@@ -579,7 +579,7 @@ function render() {
     renderStudentNavigationBadges(projects, submissions);
   } else {
     renderStats(data.stats || deriveStats(projects, submissions, queue), projects, submissions);
-    renderNotificationSummary(data.notificationSummary);
+    renderNotificationSummary(data.notificationSummary, projects);
     if (user.role === 'admin') renderAdminOverview(data);
     renderProjects(projects);
     renderSubmissions(submissions, projects);
@@ -605,6 +605,7 @@ function organizeAdminPanels() {
     document.getElementById('advisorFocus')?.remove();
     document.getElementById('advisorHomeQueue')?.remove();
     document.getElementById('advisorMore')?.remove();
+    if (elements.notificationSummary?.parentElement !== adminPanel) adminPanel.appendChild(elements.notificationSummary);
   }
   for (const [view, formId] of [['accounts', 'userForm'], ['projects', 'projectForm'], ['deadlines', 'deadlineForm']]) {
     let panel = document.getElementById(`${view}Panel`);
@@ -859,10 +860,12 @@ async function handleAccountSettings(event) {
   }
 }
 
-function renderNotificationSummary(summary) {
+function renderNotificationSummary(summary, projects = []) {
   if (!elements.notificationSummary) return;
   const data = summary || { people: 0, deliveries: 0, sevenDays: 0, threeDays: 0, recent: [] };
   const recent = Array.isArray(data.recent) ? data.recent : [];
+  const titles = Object.fromEntries(projects.map(project => [project.projectId, project.title || project.projectId]));
+  const stageTitles = { progress_1: 'รายงานความก้าวหน้า', proposal: 'โครงร่างโครงงาน', final_report: 'รายงานฉบับสมบูรณ์' };
   elements.notificationSummary.innerHTML = `
     <div class="section-head"><div><span class="eyebrow">Notification Agent</span><h2>สรุปการแจ้งเตือนกำหนดส่ง</h2><p>${isDemoMode() ? 'ข้อมูลตัวอย่างสำหรับสาธิต ไม่มีการส่งอีเมลจริง' : 'นับจากอีเมลที่ส่งและบันทึกสำเร็จในโครงงานที่คุณดูแล'}</p></div></div>
     <div class="notification-metrics">
@@ -871,14 +874,16 @@ function renderNotificationSummary(summary) {
       <div><span>ก่อนกำหนด 7 วัน</span><strong>${escapeHtml(data.sevenDays || 0)}</strong><small>ฉบับ</small></div>
       <div><span>ก่อนกำหนด 3 วัน</span><strong>${escapeHtml(data.threeDays || 0)}</strong><small>ฉบับ</small></div>
     </div>
-    <h3>รายการแจ้งเตือนล่าสุด</h3>
-    ${recent.length ? `<div class="notification-list">${recent.map(item => `
-      <div class="notification-item">
-        <div><strong>${escapeHtml(item.projectId || '-')}</strong><small>${escapeHtml(item.processId || '-')} · ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน · ${escapeHtml(formatDate(item.sentAt))}</small></div>
-        <span>ส่งถึง ${escapeHtml((item.recipients || []).length)} คน</span>
-        <small class="notification-recipients">${escapeHtml((item.recipients || []).join(', '))}</small>
-      </div>
-    `).join('')}</div>` : '<p class="notification-empty">ยังไม่มีอีเมลแจ้งเตือนที่ส่งสำเร็จ เมื่อกำหนดเวลาและมีอีเมลผู้รับ ระบบจะแสดงผลที่นี่</p>'}
+    <div class="notification-history-head"><h3>ประวัติการแจ้งเตือนทั้งหมด</h3><span>${escapeHtml(recent.length)} รายการ</span></div>
+    ${recent.length ? `<div class="notification-card-grid">${recent.map(item => `
+      <article class="notification-card">
+        <div class="notification-card-top"><span class="notification-day">ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน</span><span class="notification-sent">ส่งแล้ว</span></div>
+        <strong>${escapeHtml(titles[item.projectId] || item.projectId || '-')}</strong>
+        <small>${escapeHtml(item.projectId || '-')} · ${escapeHtml(stageTitles[item.processId] || item.processId || '-')}</small>
+        <div class="notification-card-foot"><span>ส่งถึง ${escapeHtml((item.recipients || []).length)} คน</span><time>${escapeHtml(formatDate(item.sentAt))}</time></div>
+        <details><summary>ดูผู้รับ</summary><p>${escapeHtml((item.recipients || []).join(', ') || '-')}</p></details>
+      </article>
+    `).join('')}</div>` : '<p class="notification-empty">ยังไม่มีการแจ้งเตือนที่ส่งสำเร็จ เมื่อกำหนดเวลาและเติมอีเมลผู้รับ ประวัติจะปรากฏที่นี่</p>'}
   `;
 }
 

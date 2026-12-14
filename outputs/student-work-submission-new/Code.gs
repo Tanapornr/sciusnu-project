@@ -301,7 +301,7 @@ function notificationSummary_(rows, projectIds) {
     deliveries: deliveries,
     sevenDays: sevenDays,
     threeDays: threeDays,
-    recent: entries.slice(0, 10)
+    recent: entries
   };
 }
 
