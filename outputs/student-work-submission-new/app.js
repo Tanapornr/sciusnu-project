@@ -242,8 +242,8 @@ function bindEvents() {
 
     const feedbackButton = event.target.closest('[data-show-student-feedback]');
     if (feedbackButton) {
-      switchView('overview');
-      document.getElementById('studentFeedback')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      switchView('history');
+      document.querySelector('.student-review-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -551,6 +551,8 @@ function render() {
 
   if (user.role === 'student') {
     renderStudentDashboard(data);
+    renderStudentHistory(projects, submissions);
+    renderAccountSettings(user);
   } else {
     renderStats(data.stats || deriveStats(projects, submissions, queue));
     renderNotificationSummary(data.notificationSummary);
@@ -591,8 +593,8 @@ function updateStudentNavigation(isStudent) {
   }
 
   const labels = {
-    overview: '⌂ หน้าหลัก',
-    submit: '▧ รายการส่งงาน'
+    overview: 'หน้าแรก',
+    submit: 'งานที่ต้องส่ง'
   };
   Object.entries(labels).forEach(([view, label]) => {
     const button = nav.querySelector(`[data-view="${view}"]`);
@@ -601,6 +603,18 @@ function updateStudentNavigation(isStudent) {
 
   nav.querySelector('[data-view="review"]')?.classList.add('hidden');
   nav.querySelector('[data-view="admin"]')?.classList.add('hidden');
+  for (const [view, label] of [['history', 'ประวัติส่งคืนแก้ไข'], ['settings', 'ตั้งค่าบัญชี']]) {
+    let button = nav.querySelector(`[data-view="${view}"]`);
+    if (!button) {
+      button = document.createElement('button');
+      button.className = 'nav-item';
+      button.dataset.view = view;
+      button.addEventListener('click', () => switchView(view));
+      nav.appendChild(button);
+    }
+    button.textContent = label;
+    button.classList.remove('hidden');
+  }
 }
 
 function updateStudentBrand(isStudent) {
@@ -685,7 +699,7 @@ function renderAdvisorNavigation(user, queue) {
   const isAdvisor = ['advisor', 'co_advisor', 'school_advisor'].includes(user.role);
   const nav = document.querySelector('.nav-list');
   if (!nav) return;
-  nav.querySelector('[data-view="overview"]').textContent = isAdvisor ? 'หน้าแรก' : 'ภาพรวม';
+  nav.querySelector('[data-view="overview"]').textContent = isAdvisor || user.role === 'student' ? 'หน้าแรก' : 'ภาพรวม';
   nav.querySelector('[data-view="review"]').innerHTML = isAdvisor
     ? `งานรอตรวจ <span class="nav-count">${escapeHtml(queue.length)}</span>` : 'ตรวจงาน';
   for (const [view, label] of [['history', 'ประวัติการตรวจ'], ['settings', 'ตั้งค่าบัญชี']]) {
@@ -698,7 +712,7 @@ function renderAdvisorNavigation(user, queue) {
       nav.appendChild(button);
     }
     button.textContent = label;
-    button.classList.toggle('hidden', !isAdvisor);
+    button.classList.toggle('hidden', !isAdvisor && user.role !== 'student');
   }
   document.getElementById('reviewBell')?.remove();
   if (isAdvisor) elements.workspaceSubtitle.textContent = 'ติดตามโครงงาน ตรวจงาน และดูผลการส่งแก้ไข';
@@ -749,7 +763,7 @@ function renderAdvisorHistory(user, submissions) {
 }
 
 function renderAccountSettings(user) {
-  if (!['advisor', 'co_advisor', 'school_advisor'].includes(user.role)) return;
+  if (!['advisor', 'co_advisor', 'school_advisor', 'student'].includes(user.role)) return;
   const body = ensureAdvisorPanel('settings', 'ตั้งค่าบัญชี');
   body.innerHTML = `<div class="settings-profile">${avatarMarkup(user.photoUrl, user.name, 'settings-avatar')}<div><strong>${escapeHtml(user.name || '')}</strong><small>${escapeHtml(roleText[user.role] || '')}</small><button type="button" class="secondary-button" data-change-photo>เปลี่ยนรูป</button></div></div>
     <form id="accountSettingsForm" class="settings-form"><label>อีเมล<input name="email" type="email" value="${escapeAttribute(user.email || '')}" autocomplete="email"></label><label>เบอร์โทรศัพท์<input name="phone" type="tel" value="${escapeAttribute(user.phone || '')}" autocomplete="tel"></label><button class="primary-button" type="submit">บันทึกข้อมูลติดต่อ</button></form>
@@ -806,27 +820,52 @@ function renderStudentDashboard(data) {
   if (!overviewPanel) return;
 
   const displayName = user.name || 'นักเรียน';
+  const summary = studentSubmissionSummary(submissions);
+  const current = project.progressCurrent || {};
+  const nextDue = current.dueDate ? formatDate(current.dueDate) : 'ยังไม่กำหนด';
   overviewPanel.innerHTML = `
     <div class="student-dashboard">
       <section class="student-greeting">
-        <p>สวัสดีครับ,</p>
-        <h1>${escapeHtml(displayName)}</h1>
-        <strong>ยินดีต้อนรับเข้าสู่ระบบ</strong>
+        <div><p>หน้าของฉัน</p><h1>สวัสดี ${escapeHtml(displayName)}</h1><strong>ติดตามโครงงานและงานที่ต้องส่ง</strong></div>
+        <span class="student-home-id">${escapeHtml(user.studentId || user.userId || '')}</span>
       </section>
 
       ${studentNextAction(project, submissions)}
-      ${studentRevisionFeedback(project, submissions)}
-
-      <section class="student-dashboard-grid">
-        ${studentProfilePanel(user)}
-        ${studentSummaryPanel(submissions)}
-        ${studentProjectPanel(project, user)}
-        ${studentCalendarPanel(project)}
-        ${studentSubmissionTable(submissions, project)}
+      <section class="student-home-metrics" aria-label="สรุปงาน">
+        <article><span>ส่งแล้ว</span><strong>${escapeHtml(summary.sent)}</strong><small>รายการ</small></article>
+        <article><span>รอตรวจ</span><strong>${escapeHtml(summary.pending)}</strong><small>รายการ</small></article>
+        <article><span>ยังไม่ส่ง</span><strong>${escapeHtml(summary.missing)}</strong><small>รายการ</small></article>
       </section>
-      ${studentReviewHistory(project, submissions)}
+      <section class="student-home-bottom">
+        <article class="student-home-project">
+          <span class="student-home-kicker">โครงงานของฉัน</span>
+          <h2>${escapeHtml(project.title || 'ยังไม่มีโครงงาน')}</h2>
+          <p>${escapeHtml(project.projectId || '')}</p>
+          <button type="button" data-switch-view="submit">ดูงานทั้ง 3 ระยะ <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="student-home-deadline">
+          <span class="student-home-kicker">กำหนดส่งถัดไป</span>
+          <strong>${escapeHtml(nextDue)}</strong>
+          <p>${escapeHtml(current.title || 'รอประกาศระยะงานถัดไป')}</p>
+          <button type="button" data-switch-view="submit">ไปหน้างานที่ต้องส่ง <span aria-hidden="true">→</span></button>
+        </article>
+      </section>
     </div>
   `;
+  const submitPanel = document.getElementById('submitPanel');
+  let stageList = document.getElementById('studentStageList');
+  if (!stageList && submitPanel) {
+    stageList = document.createElement('div');
+    stageList.id = 'studentStageList';
+    submitPanel.prepend(stageList);
+  }
+  if (stageList) stageList.innerHTML = studentSubmissionTable(submissions, project);
+}
+
+function renderStudentHistory(projects, submissions) {
+  const body = ensureAdvisorPanel('history', 'ประวัติการส่งและผลตรวจ');
+  const history = projects.map(project => studentReviewHistory(project, submissions)).filter(Boolean).join('');
+  body.innerHTML = history || emptyState('ยังไม่มีประวัติการส่งงาน');
 }
 
 function studentNextAction(project, submissions = []) {
@@ -865,7 +904,7 @@ function studentReviewHistory(project, submissions) {
     .sort((a, b) => new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0));
   if (!items.length) return '';
   const counts = {};
-  return `<section class="student-review-history"><h2>ประวัติการส่งและคำแนะนำ</h2><div class="student-history-list">${items.map(item => {
+  return `<section class="student-review-history"><h2>${escapeHtml(project.title || project.projectId)} · ${escapeHtml(project.projectId)}</h2><div class="student-history-list">${items.map(item => {
     const stage = submissionStageId(item);
     counts[stage] = (counts[stage] || 0) + 1;
     return `<article class="student-history-item"><div class="student-history-head"><strong>${escapeHtml(item.workType || 'งานโครงงาน')} · ส่งครั้งที่ ${counts[stage]}</strong><span class="pill ${statusClass(item.status)}">${escapeHtml(displaySubmissionStatus(item.status))}</span></div>
