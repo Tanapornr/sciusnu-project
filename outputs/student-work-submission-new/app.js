@@ -182,7 +182,7 @@ function enhanceLoginView() {
           <input type="checkbox" aria-label="จดจำฉัน">
           <span>จดจำฉัน</span>
         </label>
-        <a href="mailto:sat@nu.ac.th">ลืมรหัสผ่าน?</a>
+        <a href="mailto:sciusnu@nu.ac.th">ลืมรหัสผ่าน?</a>
       </div>
     `);
   }
@@ -193,8 +193,8 @@ function enhanceLoginView() {
     footer.className = 'login-footer';
     footer.innerHTML = `
       <span>📍 โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร 99 หมู่ 9 ต.ท่าโพธิ์ อ.เมือง จ.พิษณุโลก 65000</span>
-      <span>🌐 www.sat.nu.ac.th</span>
-      <span>✉ sat@nu.ac.th</span>
+      <span>🌐 www.sciusnu.nu.ac.th</span>
+      <span>✉ sciusnu@nu.ac.th</span>
     `;
     elements.loginView.appendChild(footer);
   }
