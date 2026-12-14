@@ -1127,7 +1127,7 @@ function notifyTeammates_(project, submission) {
   var studentIds = split_(project.studentIds);
   var users = readRows_(SHEETS.users);
   var mainAdvisor = findUserInList_(users, project.advisorId) || {};
-  var waitingStatus = 'ส่งแล้ว · รอ ' + (mainAdvisor.name || 'อาจารย์ที่ปรึกษาหลัก') + ' ตรวจ';
+  var waitingStatus = 'ส่งแล้ว รอ ' + (mainAdvisor.name || 'อาจารย์ที่ปรึกษาหลัก') + ' ตรวจ';
   var sent = 0;
   var delivered = [];
   users.forEach(function (student) {
