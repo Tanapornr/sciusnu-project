@@ -281,7 +281,7 @@ function notificationSummary_(rows, projectIds) {
       projectId: String(row.projectId || ''),
       processId: String(row.processId || ''),
       daysBefore: Number(row.daysBefore) || 0,
-      kind: String(row.notificationId || '').indexOf('submission-teammate|') === 0 ? 'teammate' : (String(row.notificationId || '').indexOf('submission-review|') === 0 ? 'review' : 'deadline'),
+      kind: String(row.notificationId || '').indexOf('submission-teammate|') === 0 ? 'teammate' : (String(row.notificationId || '').indexOf('submission-review|') === 0 ? 'review' : (String(row.notificationId || '').indexOf('review-result|') === 0 ? 'review_result' : 'deadline')),
       sentAt: String(row.sentAt || ''),
       recipients: recipients
     };
@@ -426,7 +426,7 @@ function reviewSubmission_(user, payload) {
     updatedAt: now
   });
 
-  notifyStudents_(project, submission, status, payload.note || '', user);
+  try { notifyStudents_(project, submission, status, payload.note || '', user); } catch (emailError) { audit_('system', 'studentReviewEmailFailed', String(emailError)); }
   audit_(user.userId, 'reviewSubmission', submission.submissionId + ' ' + status);
   return { submissionId: submission.submissionId, status: status };
 }
@@ -1083,6 +1083,7 @@ function sendProjectEmail_(to, subject, body, card) {
     '<strong style="display:block;margin:3px 0 5px;font-size:22px;color:#df5d16">' + esc(project.projectId || '-') + '</strong>' +
     '<span style="font-size:14px;color:#3f4651">' + esc(project.title || '') + '</span></div>' +
     '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:18px 0 20px;background:#f8f9fa;border-radius:12px;text-align:left;font-size:13px">' + rows + '</table>' +
+    (card.callout ? '<div style="margin:0 0 20px;padding:14px 16px;border-left:4px solid #e95d16;border-radius:8px;background:#fff6ee;text-align:left"><strong style="display:block;margin-bottom:6px;color:#a84312;font-size:13px">ข้อเสนอแนะจากอาจารย์</strong><span style="color:#364152;font-size:14px;line-height:1.7">' + esc(card.callout) + '</span></div>' : '') +
     '<a href="' + esc(url) + '" style="display:block;padding:13px 18px;border-radius:10px;background:#e95d16;color:#fff;font-size:14px;font-weight:700;text-decoration:none">' + esc(card.action || 'เปิดระบบ') + '</a>' +
     '<p style="margin:17px 0 0;font-size:11px;line-height:1.5;color:#9299a5">หากปุ่มเปิดไม่ได้ กรุณาเข้าเว็บไซต์ ' + esc(url) + '<br>อีเมลนี้ส่งโดยระบบอัตโนมัติ</p></div></div></body></html>';
   MailApp.sendEmail({ to: to, subject: subject, body: body, htmlBody: html });
@@ -1181,26 +1182,40 @@ function notifyStudents_(project, submission, status, note, reviewer) {
     var key = String(user.studentId || user.userId || '');
     return studentIds.indexOf(key) !== -1 && isEmail_(user.email);
   });
-  var subject = '[' + SETTINGS.appName + '] ผลการตรวจงาน: ' + status;
-  var body = [
-    'เรียน นักเรียน',
-    '',
-    'อาจารย์ตรวจงาน "' + submission.title + '" แล้ว',
-    'โครงงาน: ' + project.title,
-    'สถานะ: ' + status,
-    'ผู้ตรวจ: ' + reviewer.name,
-    '',
-    'ข้อเสนอแนะ: ' + (note || '-')
-  ].join('\n');
-
+  var isRevision = status === 'ขอแก้ไข';
+  var advisorName = reviewer.name || 'อาจารย์ที่ปรึกษาหลัก';
+  var subject = '[' + SETTINGS.appName + '] ' + (isRevision ? 'กรุณาแก้ไขงาน: ' : 'อนุมัติงานแล้ว: ') + submission.workType;
+  var delivered = [];
   recipients.forEach(function (recipient) {
-    sendProjectEmail_(recipient.email, subject, body, {
-      badge: 'ผลการตรวจ', title: 'อาจารย์ตรวจงานแล้ว', greeting: 'เรียน ' + (recipient.name || 'นักเรียน'),
-      description: 'ตรวจผลการส่งงานและคำแนะนำจากอาจารย์ที่ปรึกษา', project: project,
-      details: [['งานที่ส่ง', submission.workType], ['สถานะ', status], ['ผู้ตรวจ', reviewer.name], ['ข้อเสนอแนะ', note || '-']],
-      action: 'ดูผลการตรวจ'
-    });
+    var body = [
+      'เรียน ' + (recipient.name || 'นักเรียน'), '',
+      advisorName + (isRevision ? ' ส่งงานกลับให้แก้ไข' : ' อนุมัติงานแล้ว'),
+      'โครงงาน: ' + (project.title || project.projectId),
+      'งานที่ส่ง: ' + submission.workType,
+      'ผลการตรวจ: ' + (isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว'),
+      'ข้อเสนอแนะ: ' + (note || '-'), '',
+      'เปิดระบบได้ที่ ' + SETTINGS.webUrl
+    ].join('\n');
+    try {
+      sendProjectEmail_(recipient.email, subject, body, {
+        badge: isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว',
+        title: isRevision ? 'อาจารย์ส่งงานกลับให้แก้ไข' : 'อาจารย์อนุมัติงานแล้ว',
+        greeting: 'เรียน ' + (recipient.name || 'นักเรียน'),
+        description: advisorName + (isRevision ? ' ตรวจงานแล้วและขอให้แก้ไขก่อนส่งใหม่' : ' ตรวจและอนุมัติงานแล้ว'),
+        project: project,
+        details: [['งานที่ส่ง', submission.workType], ['อาจารย์ที่ปรึกษาหลัก', advisorName], ['ผลการตรวจ', isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว']],
+        callout: note || (isRevision ? 'กรุณาเปิดระบบเพื่ออ่านรายละเอียดและส่งไฟล์ฉบับแก้ไข' : ''),
+        action: isRevision ? 'ดูคำแนะนำและส่งฉบับแก้ไข' : 'ดูผลการตรวจ'
+      });
+      delivered.push(recipient);
+    } catch (error) { audit_('system', 'studentReviewEmailFailed', submission.submissionId + ' | ' + recipient.email + ' | ' + String(error)); }
   });
+  if (delivered.length) appendRow_(SHEETS.deadlineNotifications, {
+    notificationId: 'review-result|' + submission.submissionId + '|' + status,
+    projectId: project.projectId, processId: submissionStageId_(submission), daysBefore: '', dueDate: '',
+    recipients: delivered.map(function (item) { return item.email; }).join(', '), sentAt: new Date().toISOString()
+  });
+  return delivered.length;
 }
 
 function sendStudentReminder_(project, submission) {

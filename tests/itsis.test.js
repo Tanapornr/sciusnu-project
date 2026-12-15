@@ -144,6 +144,13 @@ assert.doesNotMatch(emails[0].htmlBody, /ดูสถานะเดียวก
 assert.match(emails[0].body, /ส่งงานโครงงานแล้ว/);
 assert.equal(context.emailEscape_('<script>'), '&lt;script&gt;');
 assert.equal(context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']).recent.some(item => item.kind === 'teammate'), true);
+emails.length = 0;
+assert.equal(context.notifyStudents_(projects[0], rows.Submissions[0], 'ขอแก้ไข', 'กรุณาเพิ่มสรุปผล', { name: 'อาจารย์' }), 1);
+assert.equal(emails[0].email, 'one@nu.ac.th');
+assert.match(emails[0].htmlBody, /อาจารย์ส่งงานกลับให้แก้ไข/);
+assert.match(emails[0].htmlBody, /กรุณาเพิ่มสรุปผล/);
+assert.match(emails[0].htmlBody, /ดูคำแนะนำและส่งฉบับแก้ไข/);
+assert.equal(context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']).recent.some(item => item.kind === 'review_result'), true);
 assert.throws(() => context.submitWork_({ role: 'student', studentId: '999', userId: '999' }, {
   projectId: projects[0].projectId, workType: 'รายงานความก้าวหน้า', fileData: 'pdf'
 }), /ไม่ได้อยู่ในโครงงาน/);

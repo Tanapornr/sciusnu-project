@@ -70,6 +70,15 @@ for (const [file, role, name, action] of [
   });
   fs.writeFileSync(path.join(target, file), emailPreview, 'utf8');
 }
+emailContext.sendProjectEmail_('student@example.com', 'ตัวอย่างอีเมลส่งกลับให้แก้ไข', 'ตัวอย่างข้อความ', {
+  badge: 'ส่งกลับให้แก้ไข', title: 'อาจารย์ส่งงานกลับให้แก้ไข', greeting: 'เรียน ณภัทร ใจดี',
+  description: 'ดร. ปรียา เมธากุล ตรวจงานแล้วและขอให้แก้ไขก่อนส่งใหม่',
+  project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
+  details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['อาจารย์ที่ปรึกษาหลัก', 'ดร. ปรียา เมธากุล'], ['ผลการตรวจ', 'ส่งกลับให้แก้ไข']],
+  callout: 'กรุณาเพิ่มสรุปผลการทดลองและตรวจคำอธิบายรูปก่อนส่งฉบับแก้ไข',
+  action: 'ดูคำแนะนำและส่งฉบับแก้ไข'
+});
+fs.writeFileSync(path.join(target, 'email-preview-revision.html'), emailPreview, 'utf8');
 
 const demoText = 'BT /F1 22 Tf 55 735 Td (iTsis Sample Project File) Tj /F1 12 Tf 0 -35 Td (Demonstration data only - not a real student submission.) Tj ET';
 const pdfObjects = [
