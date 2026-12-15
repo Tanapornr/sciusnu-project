@@ -282,6 +282,7 @@ function notificationSummary_(rows, projectIds) {
       processId: String(row.processId || ''),
       daysBefore: Number(row.daysBefore) || 0,
       kind: String(row.notificationId || '').indexOf('submission-teammate|') === 0 ? 'teammate' : (String(row.notificationId || '').indexOf('submission-review|') === 0 ? 'review' : (String(row.notificationId || '').indexOf('review-result|') === 0 ? 'review_result' : 'deadline')),
+      resultStatus: String(row.notificationId || '').indexOf('review-result|') === 0 ? String(row.notificationId).split('|')[2] || '' : '',
       sentAt: String(row.sentAt || ''),
       recipients: recipients
     };
@@ -1061,6 +1062,9 @@ function emailEscape_(value) {
 function sendProjectEmail_(to, subject, body, card) {
   var esc = emailEscape_;
   var project = card.project || {};
+  var tone = card.tone === 'approved' ? { ink: '#166534', soft: '#e8f6ec', pale: '#f5fbf6', border: '#b9e2c5', button: '#16803c' }
+    : card.tone === 'revision' ? { ink: '#b42318', soft: '#feeceb', pale: '#fff7f6', border: '#f3c5c2', button: '#c62828' }
+    : { ink: '#b84811', soft: '#fff0e5', pale: '#fff9f5', border: '#f0e3da', button: '#e95d16' };
   var rows = (card.details || []).map(function (detail) {
     return '<tr><td style="padding:10px 12px;border-bottom:1px solid #e8eaed;color:#697386;width:34%;vertical-align:top">' + esc(detail[0]) + '</td>' +
       '<td style="padding:10px 12px;border-bottom:1px solid #e8eaed;color:#242933;font-weight:700;vertical-align:top">' + esc(detail[1] || '-') + '</td></tr>';
@@ -1074,17 +1078,17 @@ function sendProjectEmail_(to, subject, body, card) {
     '<h1 style="font-size:19px;margin:16px 0 5px">ระบบติดตามโครงงาน โครงการ วมว.</h1>' +
     '<p style="font-size:12px;color:#cbd0d7;margin:0">ศูนย์มหาวิทยาลัยนเรศวร</p></div>' +
     '<div style="padding:25px 22px 30px;text-align:center">' +
-    '<span style="display:inline-block;padding:5px 12px;border-radius:14px;background:#fff0e5;color:#b84811;font-size:12px;font-weight:700">' + esc(card.badge) + '</span>' +
+    '<span style="display:inline-block;padding:5px 12px;border-radius:14px;background:' + tone.soft + ';color:' + tone.ink + ';font-size:12px;font-weight:700">' + esc(card.badge) + '</span>' +
     '<h2 style="margin:14px 0 5px;font-size:22px;color:#242933">' + esc(card.title) + '</h2>' +
     '<p style="font-size:14px;margin:0 0 7px;color:#444d5b">' + esc(card.greeting) + '</p>' +
     '<p style="font-size:13px;line-height:1.7;margin:0 0 20px;color:#697386">' + esc(card.description) + '</p>' +
-    '<div style="padding:18px 12px;border:1px solid #f0e3da;border-radius:14px;background:#fff9f5">' +
+    '<div style="padding:18px 12px;border:1px solid ' + tone.border + ';border-radius:14px;background:' + tone.pale + '">' +
     '<small style="display:block;color:#87909d">รหัสโครงงาน</small>' +
-    '<strong style="display:block;margin:3px 0 5px;font-size:22px;color:#df5d16">' + esc(project.projectId || '-') + '</strong>' +
+    '<strong style="display:block;margin:3px 0 5px;font-size:22px;color:' + tone.ink + '">' + esc(project.projectId || '-') + '</strong>' +
     '<span style="font-size:14px;color:#3f4651">' + esc(project.title || '') + '</span></div>' +
     '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:18px 0 20px;background:#f8f9fa;border-radius:12px;text-align:left;font-size:13px">' + rows + '</table>' +
-    (card.callout ? '<div style="margin:0 0 20px;padding:14px 16px;border-left:4px solid #e95d16;border-radius:8px;background:#fff6ee;text-align:left"><strong style="display:block;margin-bottom:6px;color:#a84312;font-size:13px">ข้อเสนอแนะจากอาจารย์</strong><span style="color:#364152;font-size:14px;line-height:1.7">' + esc(card.callout) + '</span></div>' : '') +
-    '<a href="' + esc(url) + '" style="display:block;padding:13px 18px;border-radius:10px;background:#e95d16;color:#fff;font-size:14px;font-weight:700;text-decoration:none">' + esc(card.action || 'เปิดระบบ') + '</a>' +
+    (card.callout ? '<div style="margin:0 0 20px;padding:14px 16px;border-left:4px solid ' + tone.button + ';border-radius:8px;background:' + tone.pale + ';text-align:left"><strong style="display:block;margin-bottom:6px;color:' + tone.ink + ';font-size:13px">ข้อเสนอแนะจากอาจารย์</strong><span style="color:#364152;font-size:14px;line-height:1.7">' + esc(card.callout) + '</span></div>' : '') +
+    '<a href="' + esc(url) + '" style="display:block;padding:13px 18px;border-radius:10px;background:' + tone.button + ';color:#fff;font-size:14px;font-weight:700;text-decoration:none">' + esc(card.action || 'เปิดระบบ') + '</a>' +
     '<p style="margin:17px 0 0;font-size:11px;line-height:1.5;color:#9299a5">หากปุ่มเปิดไม่ได้ กรุณาเข้าเว็บไซต์ ' + esc(url) + '<br>อีเมลนี้ส่งโดยระบบอัตโนมัติ</p></div></div></body></html>';
   MailApp.sendEmail({ to: to, subject: subject, body: body, htmlBody: html });
 }
@@ -1208,6 +1212,7 @@ function notifyStudents_(project, submission, status, note, reviewer) {
     ].join('\n');
     try {
       sendProjectEmail_(recipient.email, subject, body, {
+        tone: isRevision ? 'revision' : 'approved',
         badge: isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว',
         title: isRevision ? 'อาจารย์ส่งงานกลับให้แก้ไข' : 'อาจารย์อนุมัติงานแล้ว',
         greeting: greeting,
@@ -1237,6 +1242,7 @@ function notifyStudents_(project, submission, status, note, reviewer) {
     ].join('\n');
     try {
       sendProjectEmail_(recipient.email, subject, teacherBody, {
+        tone: isRevision ? 'revision' : 'approved',
         badge: resultText,
         title: isRevision ? 'งานโครงงานถูกส่งกลับให้แก้ไข' : 'งานโครงงานได้รับการอนุมัติ',
         greeting: teacherGreeting,

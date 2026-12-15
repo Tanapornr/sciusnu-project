@@ -71,6 +71,7 @@ for (const [file, role, name, action] of [
   fs.writeFileSync(path.join(target, file), emailPreview, 'utf8');
 }
 emailContext.sendProjectEmail_('student@example.com', 'ตัวอย่างอีเมลส่งกลับให้แก้ไข', 'ตัวอย่างข้อความ', {
+  tone: 'revision',
   badge: 'ส่งกลับให้แก้ไข', title: 'อาจารย์ส่งงานกลับให้แก้ไข', greeting: 'เรียน ณภัทร ใจดี และ ปัญญ์นิรี กัลยาณพจน์พร',
   description: 'ดร. ปรียา เมธากุล ตรวจงานแล้วและขอให้แก้ไขก่อนส่งใหม่',
   project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
@@ -85,6 +86,7 @@ for (const [file, approved, teacher] of [
   ['email-preview-teacher-approval.html', true, true]
 ]) {
   emailContext.sendProjectEmail_('sample@example.com', 'ตัวอย่างอีเมลผลตรวจ', 'ตัวอย่างข้อความ', {
+    tone: approved ? 'approved' : 'revision',
     badge: approved ? 'อนุมัติแล้ว' : 'ส่งกลับให้แก้ไข',
     title: teacher ? (approved ? 'งานโครงงานได้รับการอนุมัติ' : 'งานโครงงานถูกส่งกลับให้แก้ไข') : 'อาจารย์อนุมัติงานแล้ว',
     greeting: teacher ? 'เรียน รศ.ดร.วันดี วัฒนชัยยิ่งเจริญ' : 'เรียน ณภัทร ใจดี และ ปัญญ์นิรี กัลยาณพจน์พร',

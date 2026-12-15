@@ -150,6 +150,7 @@ assert.equal(emails[0].email, 'one@nu.ac.th');
 assert.match(emails[0].htmlBody, /อาจารย์ส่งงานกลับให้แก้ไข/);
 assert.match(emails[0].htmlBody, /กรุณาเพิ่มสรุปผล/);
 assert.match(emails[0].htmlBody, /ดูคำแนะนำและส่งฉบับแก้ไข/);
+assert.match(emails[0].htmlBody, /background:#c62828/);
 assert.match(emails[0].htmlBody, /เรียน นักเรียนหนึ่ง และ นักเรียนสอง/);
 assert.deepEqual(emails.map(item => item.email).sort(), ['co@nu.ac.th', 'one@nu.ac.th', 'school@nu.ac.th']);
 assert.match(emails.find(item => item.email === 'co@nu.ac.th').htmlBody, /ดูผลการตรวจและประวัติ/);
@@ -164,6 +165,7 @@ emails.length = 0;
 assert.equal(context.notifyStudents_(projects[0], rows.Submissions[0], 'อนุมัติ', 'ผ่านแล้ว', { name: 'อาจารย์' }), 4);
 assert.match(emails.find(item => item.email === 'school@nu.ac.th').htmlBody, /งานโครงงานได้รับการอนุมัติ/);
 assert.match(emails.find(item => item.email === 'one@nu.ac.th').htmlBody, /อาจารย์อนุมัติงานแล้ว/);
+assert.match(emails.find(item => item.email === 'one@nu.ac.th').htmlBody, /background:#16803c/);
 rows.Users[1].email = '';
 assert.throws(() => context.submitWork_({ role: 'student', studentId: '999', userId: '999' }, {
   projectId: projects[0].projectId, workType: 'รายงานความก้าวหน้า', fileData: 'pdf'

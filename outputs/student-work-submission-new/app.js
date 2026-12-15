@@ -891,8 +891,8 @@ function renderNotificationSummary(summary, projects = []) {
       const studentCount = recipients.filter(person => person.role === 'นักเรียน').length;
       const teacherCount = recipients.filter(person => person.role.startsWith('อาจารย์')).length;
       return `
-      <article class="notification-card">
-        <div class="notification-card-top"><span class="notification-day">${item.kind === 'teammate' ? 'แจ้งเพื่อนร่วมกลุ่ม' : item.kind === 'review' ? 'แจ้งอาจารย์ตรวจงาน' : item.kind === 'review_result' ? 'แจ้งผลตรวจให้นักเรียน' : `ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน`}</span><span class="notification-sent">${isDemoMode() ? 'ตัวอย่าง' : 'ส่งแล้ว'}</span></div>
+      <article class="notification-card ${item.kind === 'review_result' ? (item.resultStatus === 'อนุมัติ' ? 'is-approved' : item.resultStatus === 'ขอแก้ไข' ? 'is-revision' : '') : ''}">
+        <div class="notification-card-top"><span class="notification-day">${item.kind === 'teammate' ? 'แจ้งเพื่อนร่วมกลุ่ม' : item.kind === 'review' ? 'แจ้งอาจารย์ตรวจงาน' : item.kind === 'review_result' ? (item.resultStatus === 'อนุมัติ' ? 'อนุมัติแล้ว' : item.resultStatus === 'ขอแก้ไข' ? 'ส่งกลับให้แก้ไข' : 'แจ้งผลตรวจ') : `ก่อนกำหนด ${escapeHtml(item.daysBefore || '-')} วัน`}</span><span class="notification-sent">${isDemoMode() ? 'ตัวอย่าง' : 'ส่งแล้ว'}</span></div>
         <strong>${escapeHtml(project.title || item.projectId || '-')}</strong>
         <small>${escapeHtml(item.projectId || '-')} · ${escapeHtml(stageTitles[item.processId] || item.processId || '-')}</small>
         <div class="notification-audience"><span>นักเรียน ${studentCount} คน</span><span>อาจารย์ ${teacherCount} คน</span></div>
@@ -2737,7 +2737,7 @@ async function demoApi(action, payload) {
     submission.reviewerName = state.auth.user.name;
     submission.updatedAt = new Date().toISOString();
     const resultEmails = [...splitValues(project.studentIds).map(id => findDemoUser(store, id)?.email), findDemoUser(store, project.coAdvisorId)?.email, findDemoUser(store, project.schoolAdvisorId)?.email].filter(Boolean);
-    if (resultEmails.length) store.notifications.unshift({ projectId: project.projectId, processId: submissionStageId(submission), kind: 'review_result', sentAt: submission.updatedAt, recipients: [...new Set(resultEmails)] });
+    if (resultEmails.length) store.notifications.unshift({ projectId: project.projectId, processId: submissionStageId(submission), kind: 'review_result', resultStatus: payload.status, sentAt: submission.updatedAt, recipients: [...new Set(resultEmails)] });
     setDemoStore(store);
     return { ok: true };
   }
