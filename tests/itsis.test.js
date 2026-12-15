@@ -104,7 +104,8 @@ rows.Users.push(
 emails.length = 0;
 context.notifyReviewers_(projects[0], { submissionId: 'sample-review', stageId: 'progress_1', title: 'ทดลอง', workType: 'รายงานความก้าวหน้า', studentNames: 'นักเรียนหนึ่ง', fileUrl: 'https://drive.google.com/example' });
 assert.deepEqual(emails.map(item => item.email).sort(), ['co@nu.ac.th', 'main@nu.ac.th', 'school@nu.ac.th']);
-assert.match(emails.find(item => item.email === 'main@nu.ac.th').htmlBody, /อนุมัติ/);
+assert.match(emails.find(item => item.email === 'main@nu.ac.th').htmlBody, /เรียน อาจารย์/);
+assert.doesNotMatch(emails.find(item => item.email === 'main@nu.ac.th').htmlBody, /สิทธิ์|สถานะ/);
 assert.match(emails.find(item => item.email === 'co@nu.ac.th').htmlBody, /ดูประวัติ|ดูไฟล์และประวัติ/);
 const viewers = [];
 context.grantSubmissionViewers_({ addViewer: email => viewers.push(email) }, projects[0]);

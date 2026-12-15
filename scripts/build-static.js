@@ -54,18 +54,18 @@ emailContext.sendProjectEmail_('friend@example.com', 'ตัวอย่าง�
   action: 'ดูงานของกลุ่ม'
 });
 fs.writeFileSync(path.join(target, 'email-preview.html'), emailPreview, 'utf8');
-for (const [file, role, permission, action] of [
-  ['email-preview-main-advisor.html', 'อาจารย์ที่ปรึกษาหลัก', 'เปิดไฟล์ · อนุมัติ · ส่งแก้ไข', 'เปิดงานที่รอตรวจ'],
-  ['email-preview-co-advisor.html', 'อาจารย์ที่ปรึกษาร่วม', 'เปิดไฟล์และดูประวัติเท่านั้น', 'ดูไฟล์และประวัติ'],
-  ['email-preview-school-advisor.html', 'อาจารย์ที่ปรึกษาโรงเรียน', 'เปิดไฟล์และดูประวัติเท่านั้น', 'ดูไฟล์และประวัติ']
+for (const [file, role, name, action] of [
+  ['email-preview-main-advisor.html', 'อาจารย์ที่ปรึกษาหลัก', 'ดร. ปรียา เมธากุล', 'เปิดงานที่รอตรวจ'],
+  ['email-preview-co-advisor.html', 'อาจารย์ที่ปรึกษาร่วม', 'รศ.ดร.วันดี วัฒนชัยยิ่งเจริญ', 'ดูไฟล์และประวัติ'],
+  ['email-preview-school-advisor.html', 'อาจารย์ที่ปรึกษาโรงเรียน', 'อาจารย์ศรวรรณ ป้อมสุข', 'ดูไฟล์และประวัติ']
 ]) {
   emailContext.sendProjectEmail_('advisor@example.com', 'ตัวอย่างอีเมล', 'ตัวอย่างข้อความ', {
-    badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียนอาจารย์',
+    badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียน ' + name,
     description: role === 'อาจารย์ที่ปรึกษาหลัก'
       ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล'
-      : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์ สถานะ และประวัติการส่งแก้ไขได้',
+      : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์และประวัติการส่งแก้ไขได้',
     project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
-    details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['บทบาท', role], ['สิทธิ์', permission], ['สถานะ', 'รออาจารย์ตรวจ']],
+    details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ณภัทร ใจดี'], ['บทบาท', role], ['หมายเหตุ', '-']],
     action
   });
   fs.writeFileSync(path.join(target, file), emailPreview, 'utf8');

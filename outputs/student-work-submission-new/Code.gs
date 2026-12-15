@@ -1113,10 +1113,10 @@ function notifyReviewers_(project, submission) {
 
   recipients.forEach(function (recipient) {
     var isMain = accountMatches_(recipient, project.advisorId);
-    sendProjectEmail_(recipient.email, subject, body, {
+    sendProjectEmail_(recipient.email, subject, body.replace(/^เรียนอาจารย์/, 'เรียน ' + (recipient.name || 'อาจารย์')), {
       badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียน ' + (recipient.name || 'อาจารย์'),
-      description: isMain ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล' : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์ สถานะ และประวัติการส่งแก้ไขได้', project: project,
-      details: [['งานที่ส่ง', submission.workType], ['ผู้ส่ง', submission.studentNames], ['บทบาท', isMain ? 'อาจารย์ที่ปรึกษาหลัก' : (accountMatches_(recipient, project.coAdvisorId) ? 'อาจารย์ที่ปรึกษาร่วม' : 'อาจารย์ที่ปรึกษาโรงเรียน')], ['สิทธิ์', isMain ? 'เปิดไฟล์ · อนุมัติ · ส่งแก้ไข' : 'เปิดไฟล์และดูประวัติเท่านั้น'], ['สถานะ', 'รออาจารย์ตรวจ'], ['หมายเหตุ', submission.note || '-']],
+      description: isMain ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล' : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์และประวัติการส่งแก้ไขได้', project: project,
+      details: [['งานที่ส่ง', submission.workType], ['ผู้ส่ง', submission.studentNames], ['บทบาท', isMain ? 'อาจารย์ที่ปรึกษาหลัก' : (accountMatches_(recipient, project.coAdvisorId) ? 'อาจารย์ที่ปรึกษาร่วม' : 'อาจารย์ที่ปรึกษาโรงเรียน')], ['หมายเหตุ', submission.note || '-']],
       action: isMain ? 'เปิดงานที่รอตรวจ' : 'ดูไฟล์และประวัติ'
     });
   });
