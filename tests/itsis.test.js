@@ -150,7 +150,14 @@ assert.equal(emails[0].email, 'one@nu.ac.th');
 assert.match(emails[0].htmlBody, /อาจารย์ส่งงานกลับให้แก้ไข/);
 assert.match(emails[0].htmlBody, /กรุณาเพิ่มสรุปผล/);
 assert.match(emails[0].htmlBody, /ดูคำแนะนำและส่งฉบับแก้ไข/);
+assert.match(emails[0].htmlBody, /เรียน นักเรียนหนึ่ง และ นักเรียนสอง/);
 assert.equal(context.notificationSummary_(rows.DeadlineNotifications, ['SSC13-CH-01']).recent.some(item => item.kind === 'review_result'), true);
+rows.Users[1].email = 'two@nu.ac.th';
+emails.length = 0;
+assert.equal(context.notifyStudents_(projects[0], rows.Submissions[0], 'ขอแก้ไข', 'แก้ไขอีกครั้ง', { name: 'อาจารย์' }), 2);
+assert.deepEqual(emails.map(item => item.email).sort(), ['one@nu.ac.th', 'two@nu.ac.th']);
+assert.equal(emails[0].htmlBody, emails[1].htmlBody);
+rows.Users[1].email = '';
 assert.throws(() => context.submitWork_({ role: 'student', studentId: '999', userId: '999' }, {
   projectId: projects[0].projectId, workType: 'รายงานความก้าวหน้า', fileData: 'pdf'
 }), /ไม่ได้อยู่ในโครงงาน/);

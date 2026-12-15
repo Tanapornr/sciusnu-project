@@ -1178,9 +1178,19 @@ function recordSubmissionEmail_(project, submission, audience, recipients) {
 function notifyStudents_(project, submission, status, note, reviewer) {
   var users = readRows_(SHEETS.users);
   var studentIds = split_(project.studentIds);
+  var projectNames = split_(project.studentNames);
+  var groupNames = studentIds.map(function (id, index) {
+    var account = findUserInList_(users, id) || {};
+    return account.name || projectNames[index] || id;
+  });
+  var greeting = 'เรียน ' + (groupNames.length ? groupNames.join(' และ ') : 'นักเรียนในกลุ่ม');
+  var seen = {};
   var recipients = users.filter(function (user) {
     var key = String(user.studentId || user.userId || '');
-    return studentIds.indexOf(key) !== -1 && isEmail_(user.email);
+    var email = String(user.email || '').toLowerCase();
+    if (studentIds.indexOf(key) === -1 || !isActive_(user) || !isEmail_(email) || seen[email]) return false;
+    seen[email] = true;
+    return true;
   });
   var isRevision = status === 'ขอแก้ไข';
   var advisorName = reviewer.name || 'อาจารย์ที่ปรึกษาหลัก';
@@ -1188,7 +1198,7 @@ function notifyStudents_(project, submission, status, note, reviewer) {
   var delivered = [];
   recipients.forEach(function (recipient) {
     var body = [
-      'เรียน ' + (recipient.name || 'นักเรียน'), '',
+      greeting, '',
       advisorName + (isRevision ? ' ส่งงานกลับให้แก้ไข' : ' อนุมัติงานแล้ว'),
       'โครงงาน: ' + (project.title || project.projectId),
       'งานที่ส่ง: ' + submission.workType,
@@ -1200,7 +1210,7 @@ function notifyStudents_(project, submission, status, note, reviewer) {
       sendProjectEmail_(recipient.email, subject, body, {
         badge: isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว',
         title: isRevision ? 'อาจารย์ส่งงานกลับให้แก้ไข' : 'อาจารย์อนุมัติงานแล้ว',
-        greeting: 'เรียน ' + (recipient.name || 'นักเรียน'),
+        greeting: greeting,
         description: advisorName + (isRevision ? ' ตรวจงานแล้วและขอให้แก้ไขก่อนส่งใหม่' : ' ตรวจและอนุมัติงานแล้ว'),
         project: project,
         details: [['งานที่ส่ง', submission.workType], ['อาจารย์ที่ปรึกษาหลัก', advisorName], ['ผลการตรวจ', isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว']],

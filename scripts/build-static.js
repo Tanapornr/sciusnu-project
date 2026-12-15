@@ -71,7 +71,7 @@ for (const [file, role, name, action] of [
   fs.writeFileSync(path.join(target, file), emailPreview, 'utf8');
 }
 emailContext.sendProjectEmail_('student@example.com', 'ตัวอย่างอีเมลส่งกลับให้แก้ไข', 'ตัวอย่างข้อความ', {
-  badge: 'ส่งกลับให้แก้ไข', title: 'อาจารย์ส่งงานกลับให้แก้ไข', greeting: 'เรียน ณภัทร ใจดี',
+  badge: 'ส่งกลับให้แก้ไข', title: 'อาจารย์ส่งงานกลับให้แก้ไข', greeting: 'เรียน ณภัทร ใจดี และ ปัญญ์นิรี กัลยาณพจน์พร',
   description: 'ดร. ปรียา เมธากุล ตรวจงานแล้วและขอให้แก้ไขก่อนส่งใหม่',
   project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
   details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['อาจารย์ที่ปรึกษาหลัก', 'ดร. ปรียา เมธากุล'], ['ผลการตรวจ', 'ส่งกลับให้แก้ไข']],
