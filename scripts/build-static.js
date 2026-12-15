@@ -79,6 +79,25 @@ emailContext.sendProjectEmail_('student@example.com', 'ตัวอย่าง�
   action: 'ดูคำแนะนำและส่งฉบับแก้ไข'
 });
 fs.writeFileSync(path.join(target, 'email-preview-revision.html'), emailPreview, 'utf8');
+for (const [file, approved, teacher] of [
+  ['email-preview-approval.html', true, false],
+  ['email-preview-teacher-revision.html', false, true],
+  ['email-preview-teacher-approval.html', true, true]
+]) {
+  emailContext.sendProjectEmail_('sample@example.com', 'ตัวอย่างอีเมลผลตรวจ', 'ตัวอย่างข้อความ', {
+    badge: approved ? 'อนุมัติแล้ว' : 'ส่งกลับให้แก้ไข',
+    title: teacher ? (approved ? 'งานโครงงานได้รับการอนุมัติ' : 'งานโครงงานถูกส่งกลับให้แก้ไข') : 'อาจารย์อนุมัติงานแล้ว',
+    greeting: teacher ? 'เรียน รศ.ดร.วันดี วัฒนชัยยิ่งเจริญ' : 'เรียน ณภัทร ใจดี และ ปัญญ์นิรี กัลยาณพจน์พร',
+    description: teacher ? 'ดร. ปรียา เมธากุล ตรวจงานของนักเรียนแล้ว เปิดระบบเพื่อดูผลและประวัติการส่งงาน' : 'ดร. ปรียา เมธากุล ตรวจและอนุมัติงานแล้ว',
+    project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
+    details: teacher
+      ? [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผู้ตรวจ', 'ดร. ปรียา เมธากุล'], ['ผลการตรวจ', approved ? 'อนุมัติแล้ว' : 'ส่งกลับให้แก้ไข']]
+      : [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['อาจารย์ที่ปรึกษาหลัก', 'ดร. ปรียา เมธากุล'], ['ผลการตรวจ', 'อนุมัติแล้ว']],
+    callout: approved ? 'ผ่านการตรวจแล้ว' : 'กรุณาเพิ่มสรุปผลการทดลองและตรวจคำอธิบายรูปก่อนส่งฉบับแก้ไข',
+    action: teacher ? 'ดูผลการตรวจและประวัติ' : 'ดูผลการตรวจ'
+  });
+  fs.writeFileSync(path.join(target, file), emailPreview, 'utf8');
+}
 
 const demoText = 'BT /F1 22 Tf 55 735 Td (iTsis Sample Project File) Tj /F1 12 Tf 0 -35 Td (Demonstration data only - not a real student submission.) Tj ET';
 const pdfObjects = [

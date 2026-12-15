@@ -1220,6 +1220,35 @@ function notifyStudents_(project, submission, status, note, reviewer) {
       delivered.push(recipient);
     } catch (error) { audit_('system', 'studentReviewEmailFailed', submission.submissionId + ' | ' + recipient.email + ' | ' + String(error)); }
   });
+  users.forEach(function (recipient) {
+    var email = String(recipient.email || '').toLowerCase();
+    var isCoAdvisor = accountMatches_(recipient, project.coAdvisorId);
+    var isSchoolAdvisor = accountMatches_(recipient, project.schoolAdvisorId);
+    if ((!isCoAdvisor && !isSchoolAdvisor) || accountMatches_(recipient, project.advisorId) || !isActive_(recipient) || !isEmail_(email) || seen[email]) return;
+    seen[email] = true;
+    var teacherGreeting = 'เรียน ' + (recipient.name || 'อาจารย์');
+    var resultText = isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว';
+    var teacherBody = [teacherGreeting, '', advisorName + ' ตรวจงานแล้ว',
+      'โครงงาน: ' + (project.title || project.projectId),
+      'งานที่ส่ง: ' + submission.workType,
+      'ผลการตรวจ: ' + resultText,
+      'ข้อเสนอแนะ: ' + (note || '-'), '',
+      'เปิดระบบเพื่อดูผลและประวัติได้ที่ ' + SETTINGS.webUrl
+    ].join('\n');
+    try {
+      sendProjectEmail_(recipient.email, subject, teacherBody, {
+        badge: resultText,
+        title: isRevision ? 'งานโครงงานถูกส่งกลับให้แก้ไข' : 'งานโครงงานได้รับการอนุมัติ',
+        greeting: teacherGreeting,
+        description: advisorName + ' ตรวจงานของนักเรียนแล้ว เปิดระบบเพื่อดูผลและประวัติการส่งงาน',
+        project: project,
+        details: [['งานที่ส่ง', submission.workType], ['ผู้ตรวจ', advisorName], ['ผลการตรวจ', resultText]],
+        callout: note || '',
+        action: 'ดูผลการตรวจและประวัติ'
+      });
+      delivered.push(recipient);
+    } catch (error) { audit_('system', 'advisorReviewEmailFailed', submission.submissionId + ' | ' + recipient.email + ' | ' + String(error)); }
+  });
   if (delivered.length) appendRow_(SHEETS.deadlineNotifications, {
     notificationId: 'review-result|' + submission.submissionId + '|' + status,
     projectId: project.projectId, processId: submissionStageId_(submission), daysBefore: '', dueDate: '',

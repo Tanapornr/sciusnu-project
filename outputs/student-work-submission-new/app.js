@@ -878,7 +878,7 @@ function renderNotificationSummary(summary, projects = []) {
       <div><span>ก่อนกำหนด 7 วัน</span><strong>${escapeHtml(data.sevenDays || 0)}</strong><small>ฉบับ</small></div>
       <div><span>ก่อนกำหนด 3 วัน</span><strong>${escapeHtml(data.threeDays || 0)}</strong><small>ฉบับ</small></div>
     </div>
-    <details class="notification-template"><summary>ดูตัวอย่างการ์ดอีเมล</summary><div><p>ตัวอย่างอีเมลที่ระบบส่งตามเหตุการณ์</p><a href="email-preview-main-advisor.html" target="_blank" rel="noopener">งานใหม่: อาจารย์ที่ปรึกษาหลัก →</a><br><a href="email-preview-co-advisor.html" target="_blank" rel="noopener">งานใหม่: อาจารย์ที่ปรึกษาร่วม →</a><br><a href="email-preview-school-advisor.html" target="_blank" rel="noopener">งานใหม่: อาจารย์ที่ปรึกษาโรงเรียน →</a><br><a href="email-preview.html" target="_blank" rel="noopener">เพื่อนร่วมกลุ่มส่งงาน →</a><br><a href="email-preview-revision.html" target="_blank" rel="noopener">อาจารย์ส่งกลับให้แก้ไข →</a><small>ข้อมูลตัวอย่าง · อีเมลจริงส่งเฉพาะบัญชีที่มีที่อยู่อีเมลในระบบ</small></div></details>
+    <details class="notification-template"><summary>ดูตัวอย่างการ์ดอีเมล</summary><div><p>ตัวอย่างอีเมลที่ระบบส่งตามเหตุการณ์</p><a href="email-preview-main-advisor.html" target="_blank" rel="noopener">งานใหม่: อาจารย์ที่ปรึกษาหลัก →</a><br><a href="email-preview-co-advisor.html" target="_blank" rel="noopener">งานใหม่: อาจารย์ที่ปรึกษาร่วม →</a><br><a href="email-preview-school-advisor.html" target="_blank" rel="noopener">งานใหม่: อาจารย์ที่ปรึกษาโรงเรียน →</a><br><a href="email-preview.html" target="_blank" rel="noopener">เพื่อนร่วมกลุ่มส่งงาน →</a><br><a href="email-preview-revision.html" target="_blank" rel="noopener">ส่งกลับให้แก้ไข: นักเรียน →</a><br><a href="email-preview-approval.html" target="_blank" rel="noopener">อนุมัติ: นักเรียน →</a><br><a href="email-preview-teacher-revision.html" target="_blank" rel="noopener">ส่งกลับให้แก้ไข: อาจารย์ร่วม / โรงเรียน →</a><br><a href="email-preview-teacher-approval.html" target="_blank" rel="noopener">อนุมัติ: อาจารย์ร่วม / โรงเรียน →</a><small>ข้อมูลตัวอย่าง · อีเมลจริงส่งเฉพาะบัญชีที่มีที่อยู่อีเมลในระบบ</small></div></details>
     <div class="notification-history-head"><h3>ประวัติการแจ้งเตือนทั้งหมด</h3><span>${escapeHtml(recent.length)} รายการ</span></div>
     ${recent.length ? `<div class="notification-card-grid">${recent.map(item => {
       const project = projectMap[item.projectId] || {};
@@ -2736,8 +2736,8 @@ async function demoApi(action, payload) {
     submission.reviewerId = state.auth.user.userId;
     submission.reviewerName = state.auth.user.name;
     submission.updatedAt = new Date().toISOString();
-    const studentEmails = splitValues(project.studentIds).map(id => findDemoUser(store, id)?.email).filter(Boolean);
-    if (studentEmails.length) store.notifications.unshift({ projectId: project.projectId, processId: submissionStageId(submission), kind: 'review_result', sentAt: submission.updatedAt, recipients: studentEmails });
+    const resultEmails = [...splitValues(project.studentIds).map(id => findDemoUser(store, id)?.email), findDemoUser(store, project.coAdvisorId)?.email, findDemoUser(store, project.schoolAdvisorId)?.email].filter(Boolean);
+    if (resultEmails.length) store.notifications.unshift({ projectId: project.projectId, processId: submissionStageId(submission), kind: 'review_result', sentAt: submission.updatedAt, recipients: [...new Set(resultEmails)] });
     setDemoStore(store);
     return { ok: true };
   }
