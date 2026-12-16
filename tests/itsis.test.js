@@ -194,6 +194,25 @@ context.CalendarApp = { getDefaultCalendar: () => ({
 assert.equal(context.upsertDeadlineCalendarEvent_(projects[0], 'progress_1', new Date(dueIn(7)), ''), 'calendar-event-1');
 assert.equal(calendarOptions.guests, 'one@nu.ac.th');
 assert.equal(calendarOptions.sendInvites, true);
+rows.Users[1].email = 'two@nu.ac.th';
+context.upsertDeadlineCalendarEvent_(projects[0], 'progress_1', new Date(dueIn(7)), '');
+assert.equal(calendarOptions.guests, 'one@nu.ac.th,two@nu.ac.th', 'both students receive one invitation');
+rows.Users[1].email = '';
+rows.ProjectProgress[0].projectProgressId = 'SSC13-CH-01-progress_1';
+rows.ProjectProgress[0].dueDate = dueIn(7);
+const calendarSyncs = [];
+context.upsertDeadlineCalendarEvent_ = (project, processId) => {
+  calendarSyncs.push([project.projectId, processId]);
+  return 'calendar-event-2';
+};
+context.updateRowById_ = (definition, idKey, id, values) => {
+  const row = (rows[definition.name] || []).find(item => item[idKey] === id);
+  if (row) Object.assign(row, values);
+};
+context.updateProfile_({ role: 'student', userId: '222', studentId: '222', email: '' }, { email: 'two@nu.ac.th', phone: '' });
+assert.deepEqual(calendarSyncs, [['SSC13-CH-01', 'progress_1']], 'adding a student email syncs existing deadlines');
+assert.equal(rows.ProjectProgress[0].calendarEventId, 'calendar-event-2');
+context.upsertDeadlineCalendarEvent_ = realCalendarUpsert;
 const originalUpdateDeadline = context.updateDeadline_;
 const bulkTargets = [];
 context.updateDeadline_ = (user, payload) => {

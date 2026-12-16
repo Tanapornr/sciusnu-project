@@ -457,7 +457,7 @@ async function handleCreateProject(event) {
       dueDate: document.getElementById('newDueDate').value
     });
     elements.projectForm.reset();
-    toast('เพิ่มโครงงานแล้ว');
+    toast('บันทึกโครงงานแล้ว');
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
@@ -893,7 +893,7 @@ function renderAdminOverview(data) {
   const missingEmails = new Set(projects.flatMap(project => project.students || []).filter(student => !student.email).map(student => student.studentId)).size;
   target.innerHTML = `
     <div class="section-head"><div><span class="eyebrow">Admin dashboard</span><h2>ภาพรวมการติดตามงาน ${projects.length} โครงงาน</h2><p>ติดตามสถานะโครงงาน กำหนดส่ง และการแจ้งเตือน</p></div></div>
-    <div class="admin-actions"><button type="button" data-switch-view="deadlines">กำหนดวันส่งทุกโครงงาน</button><button type="button" data-switch-view="accounts">เพิ่มบัญชี / อาจารย์</button><button type="button" data-switch-view="projects">เพิ่มโครงงาน</button></div>
+    <div class="admin-actions"><button type="button" data-switch-view="deadlines">กำหนดส่งทุกโครงงาน</button><button type="button" data-switch-view="accounts">จัดการผู้ใช้งาน</button><button type="button" data-switch-view="projects">ลงทะเบียนโครงงาน</button></div>
     <div class="admin-metrics">
       <div><small>ส่งแจ้งเตือนแล้ว</small><strong>${escapeHtml(summary.people || 0)}</strong><span>ผู้รับไม่ซ้ำ · ${escapeHtml(summary.deliveries || 0)} อีเมล</span></div>
       <div><small>ยังไม่ได้ส่งงานระยะปัจจุบัน</small><strong>${notSubmittedIds.size}</strong><span>${notSubmitted.length} โครงงาน</span></div>
@@ -1401,7 +1401,7 @@ function studentCalendarPanel(project) {
     <article class="student-card student-calendar-card">
       <div class="student-card-head inline">
         <h2>ปฏิทินกำหนดการ</h2>
-        <small>กดเพิ่มลง Google Calendar ของฉัน</small>
+        <small>${isDemoMode() ? 'กำหนดส่งแสดงในระบบ' : 'ระบบส่งคำเชิญปฏิทินไปยังอีเมลนักเรียนอัตโนมัติ'}</small>
       </div>
       <div class="student-calendar-list">
         ${items.map(item => {
@@ -1416,26 +1416,13 @@ function studentCalendarPanel(project) {
                 <strong>${escapeHtml(item.title)}</strong>
                 <small>${escapeHtml(parts.label)}</small>
               </div>
-              <a class="calendar-save-link" href="${escapeAttribute(studentCalendarUrl(project, item))}" target="_blank" rel="noopener">เพิ่มลงปฏิทิน</a>
+              <span class="calendar-save-link">${isDemoMode() ? 'กำหนดส่งของกลุ่ม' : (state.auth?.user?.email ? 'ส่งคำเชิญอัตโนมัติ' : 'รออีเมลนักเรียน')}</span>
             </div>
           `;
         }).join('') || '<p>แอดมินยังไม่ได้กำหนดวันส่ง</p>'}
       </div>
     </article>
   `;
-}
-
-function studentCalendarUrl(project, item) {
-  const end = item.date;
-  const start = new Date(end.getTime() - 30 * 60000);
-  const stamp = date => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: `${item.title} — ${project.projectId || ''}`,
-    dates: `${stamp(start)}/${stamp(end)}`,
-    details: `โครงงาน: ${project.title || project.projectId || ''}\nกำหนดส่ง: ${formatDate(end)}`
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
 function studentSubmissionTable(submissions, project) {

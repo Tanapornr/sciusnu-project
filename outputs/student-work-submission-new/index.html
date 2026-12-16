@@ -59,8 +59,8 @@
         <button class="nav-item" data-view="review">ตรวจงาน</button>
         <button class="nav-item" data-view="admin">Agent และแจ้งเตือน</button>
         <button class="nav-item hidden" data-view="deadlines">กำหนดส่งทุกโครงงาน</button>
-        <button class="nav-item hidden" data-view="projects">เพิ่มโครงงาน</button>
-        <button class="nav-item hidden" data-view="accounts">บัญชีและอาจารย์</button>
+        <button class="nav-item hidden" data-view="projects">ลงทะเบียนโครงงาน</button>
+        <button class="nav-item hidden" data-view="accounts">จัดการผู้ใช้งาน</button>
       </nav>
 
       <button id="logoutButton" class="ghost-button">ออกจากระบบ</button>
@@ -199,7 +199,7 @@
             <div class="section-head">
               <div>
                 <span class="eyebrow">Projects</span>
-                <h2>เพิ่มโครงงาน</h2>
+                <h2>ลงทะเบียนโครงงานใหม่</h2>
               </div>
             </div>
             <form id="projectForm" class="stack">
@@ -219,12 +219,12 @@
             <div class="section-head">
               <div>
                 <span class="eyebrow">Deadlines</span>
-                <h2>กำหนดส่งรายระยะ</h2>
+                <h2>กำหนดส่งตามรายการงาน</h2>
                 <p>ตั้งวันและเวลาเดียวกันให้ทุกโครงงาน พร้อมสร้างกิจกรรม Google Calendar แยกตามโครงงาน</p>
               </div>
             </div>
             <form id="deadlineForm" class="stack">
-              <label>ระยะงาน
+              <label>รายการส่งงาน
                 <select id="deadlineStage" required>
                   <option value="progress_1">รายงานความก้าวหน้า</option>
                   <option value="proposal">โครงร่างโครงงาน</option>

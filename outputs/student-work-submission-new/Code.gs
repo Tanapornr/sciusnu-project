@@ -189,6 +189,9 @@ function updateProfile_(user, payload) {
     phone: phone,
     updatedAt: new Date().toISOString()
   });
+  if (user.role === 'student' && email && email.toLowerCase() !== String(user.email || '').toLowerCase()) {
+    syncStudentDeadlineCalendar_(user.studentId || user.userId);
+  }
   audit_(user.userId, 'updateProfile', user.role);
   return { user: safeUser_(findUser_(user.userId)) };
 }
@@ -475,6 +478,7 @@ function createUser_(user, payload) {
     passwordUpdatedAt: ''
   });
   if (normalized.role === 'student') upsertStudentProfile_(normalized, '');
+  if (normalized.role === 'student' && normalized.email) syncStudentDeadlineCalendar_(normalized.studentId || normalized.userId);
   if (['advisor', 'co_advisor', 'school_advisor'].indexOf(normalized.role) !== -1) upsertExpertFromUser_(normalized);
   sendCredentialEmail_(normalized);
   audit_(user.userId, 'createUser', normalized.userId);
@@ -1384,6 +1388,29 @@ function studentCalendarRecipients_(project, users) {
   });
 }
 
+function syncStudentDeadlineCalendar_(studentId) {
+  var projects = readRows_(SHEETS.projects).filter(function (project) {
+    return split_(project.studentIds).indexOf(String(studentId)) !== -1;
+  });
+  var progressRows = readRows_(SHEETS.projectProgress);
+  projects.forEach(function (project) {
+    progressRows.filter(function (item) {
+      return String(item.projectId) === String(project.projectId) && REQUIRED_STAGE_IDS.indexOf(String(item.processId)) !== -1 && item.dueDate;
+    }).forEach(function (progress) {
+      var due = new Date(progress.dueDate);
+      if (isNaN(due.getTime())) return;
+      try {
+        var eventId = upsertDeadlineCalendarEvent_(project, progress.processId, due, progress.calendarEventId || '');
+        if (eventId !== progress.calendarEventId) {
+          updateRowById_(SHEETS.projectProgress, 'projectProgressId', progress.projectProgressId, { calendarEventId: eventId });
+        }
+      } catch (error) {
+        audit_('system', 'calendarInviteFailed', String(project.projectId) + ' ' + progress.processId + ' ' + String(error));
+      }
+    });
+  });
+}
+
 function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) {
   var calendar = CalendarApp.getDefaultCalendar();
   if (!calendar) throw new Error('ไม่พบ Google Calendar หลักของเจ้าของระบบ');
@@ -1401,6 +1428,10 @@ function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) 
     event.setTime(start, end);
     event.setDescription(project.title || project.projectId || '');
     var currentGuests = event.getGuestList().map(function (guest) { return String(guest.getEmail()).toLowerCase(); });
+    var targetGuests = recipients.map(function (recipient) { return String(recipient.email).toLowerCase(); });
+    currentGuests.forEach(function (email) {
+      if (targetGuests.indexOf(email) === -1) event.removeGuest(email);
+    });
     recipients.forEach(function (recipient) {
       if (currentGuests.indexOf(String(recipient.email).toLowerCase()) === -1) event.addGuest(recipient.email);
     });
