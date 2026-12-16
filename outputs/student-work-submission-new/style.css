@@ -973,7 +973,7 @@ a {
   position: sticky;
   top: 1rem;
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
   gap: 1rem;
   height: calc(100vh - 2rem);
   padding: 1.05rem;
