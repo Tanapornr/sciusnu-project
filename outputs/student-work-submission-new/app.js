@@ -173,7 +173,7 @@ function enhanceLoginView() {
   if (!hero || !loginCard || loginCard.dataset.enhanced === 'true') return;
 
   hero.innerHTML = `
-    <div class="sat-brand"><img class="login-brand-banner" src="logo-banner-scius.png" alt="โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร SCIUS:NU"></div>
+    <div class="sat-brand"><div class="brand-emblems" aria-label="ตรา วมว. และมหาวิทยาลัยนเรศวร"><img src="logo-scius-original.png" alt="ตรา วมว."><img src="logo-nu-original.png" alt="ตรามหาวิทยาลัยนเรศวร"></div><div class="brand-copy"><strong>โครงการ วมว.</strong><small>ศูนย์มหาวิทยาลัยนเรศวร</small><small>SCIUS:NU</small></div></div>
     <div class="login-hero-copy">
       <h1>
         <span>ระบบสารสนเทศเพื่อติดตาม</span>
@@ -739,7 +739,7 @@ function studentBadgeKey(view) {
 }
 
 function updateStudentBrand(isStudent) {
-  document.querySelector('.brand-banner')?.setAttribute('alt', 'โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร SCIUS:NU');
+  // The same institutional identity is shown for every role.
 }
 
 function renderStats(stats, projects = [], submissions = []) {

@@ -11,8 +11,9 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     await page.goto(url);
     await page.locator('#appView:not(.hidden)').waitFor();
     assert.match(await page.locator('#workspaceTitle').innerText(), /ธันวา พิพัฒน์/);
-    assert.equal(await page.locator('.brand-banner').count(), 1);
-    assert.equal(await page.locator('.brand-banner').evaluate(image => image.naturalWidth === 2048), true);
+    assert.equal(await page.locator('.brand-line .brand-emblems img').count(), 2);
+    assert.equal(await page.locator('.brand-line .brand-emblems').evaluate(element => getComputedStyle(element).flexDirection === 'row'), true);
+    assert.equal(await page.locator('.brand-line .brand-emblems img').first().evaluate(image => image.naturalWidth > 0), true);
     const panel = page.locator('.presenter-panel');
     async function openPanel() {
       if (await panel.evaluate(node => node.classList.contains('is-collapsed'))) await panel.locator('.presenter-toggle').click();
