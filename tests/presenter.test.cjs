@@ -7,7 +7,7 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
   const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    const url = pathToFileURL(path.resolve(__dirname, '../dist/index.html')).href + '?demo=1&presenter=1';
+    const url = process.env.PRESENTER_TEST_URL || pathToFileURL(path.resolve(__dirname, '../dist/index.html')).href + '?demo=1&presenter=1';
     await page.goto(url);
     await page.locator('#appView:not(.hidden)').waitFor();
     assert.match(await page.locator('#workspaceTitle').innerText(), /นักเรียน ก/);
@@ -45,6 +45,8 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     await page.locator('[data-review-action="อนุมัติ"]:visible').first().click();
     await page.locator('.review-decision-form:visible [type="submit"]').first().click();
     await panel.locator('[data-presenter-user="00000002"]').click();
+    await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('นักเรียน ข'));
+    await page.waitForTimeout(600);
     assert.match(await page.locator('#overviewPanel').innerText(), /อนุมัติ|ส่งแล้ว/);
     console.log('Presenter role switching, revision, resubmission, approval and reset passed');
   } finally { await browser.close(); }
