@@ -173,7 +173,7 @@ function enhanceLoginView() {
   if (!hero || !loginCard || loginCard.dataset.enhanced === 'true') return;
 
   hero.innerHTML = `
-    <div class="sat-brand"><span class="login-brand-logos"><img src="logo-scius-original.png" alt="โลโก้ วมว."><img src="logo-nu-original.png" alt="โลโก้มหาวิทยาลัยนเรศวร"></span><div><strong>โครงการ วมว.</strong><small>ศูนย์มหาวิทยาลัยนเรศวร · SCIUS:NU</small></div></div>
+    <div class="sat-brand"><img class="login-brand-banner" src="logo-banner-scius.png" alt="โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร SCIUS:NU"></div>
     <div class="login-hero-copy">
       <h1>
         <span>ระบบสารสนเทศเพื่อติดตาม</span>
@@ -739,20 +739,7 @@ function studentBadgeKey(view) {
 }
 
 function updateStudentBrand(isStudent) {
-  const sidebar = document.querySelector('.sidebar');
-  if (!sidebar) return;
-  const mark = sidebar.querySelector('.brand-mark');
-  const title = sidebar.querySelector('.brand-line strong');
-  const subtitle = sidebar.querySelector('.brand-line > div > span');
-  if (isStudent) {
-    if (mark) mark.textContent = 'วมว.';
-    if (title) title.textContent = 'วมว.';
-    if (subtitle) subtitle.textContent = 'ศูนย์มหาวิทยาลัยนเรศวร';
-    return;
-  }
-  if (mark) mark.textContent = 'วมว.';
-  if (title) title.textContent = 'โครงการ วมว.';
-  if (subtitle) subtitle.textContent = 'SCIUS:NU';
+  document.querySelector('.brand-banner')?.setAttribute('alt', 'โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร SCIUS:NU');
 }
 
 function renderStats(stats, projects = [], submissions = []) {

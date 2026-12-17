@@ -4395,6 +4395,10 @@ body, body.student-page { background: #f1f1f0; color: var(--ink); }
 .brand-line > div { display: block; min-width: 0; }
 .brand-line strong, .student-shell .brand-line strong { color: #b74715; font-size: 1.04rem; white-space: nowrap; }
 .brand-line span, .student-shell .brand-line span { color: #646464; font-size: .72rem; white-space: nowrap; }
+.brand-line, .student-shell .brand-line { display: block; width: 100%; background: none; height: auto; min-height: 0; }
+.brand-banner { display: block; width: 100%; height: auto; object-fit: contain; background: linear-gradient(to right, #fff 0 41%, #080808 41% 96%, #fff 96% 100%); }
+.sat-brand { display: block; width: min(100%, 600px); background: linear-gradient(to right, #fff 0 41%, #080808 41% 96%, #fff 96% 100%); }
+.login-brand-banner { display: block; width: 100%; height: auto; object-fit: contain; }
 .login-hero h1, .login-card h2 { color: #292929; }
 .login-hero h1 strong, .student-greeting h1, .contact-hero span, .eyebrow, .login-options a { color: #d95316; }
 .login-hero h1 em, .login-hero p, .login-footer { color: #5f6063; }
