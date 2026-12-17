@@ -10,7 +10,7 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     const url = process.env.PRESENTER_TEST_URL || pathToFileURL(path.resolve(__dirname, '../dist/index.html')).href + '?demo=1&presenter=1';
     await page.goto(url);
     await page.locator('#appView:not(.hidden)').waitFor();
-    assert.match(await page.locator('#workspaceTitle').innerText(), /นักเรียน ก/);
+    assert.match(await page.locator('#workspaceTitle').innerText(), /ธันวา พิพัฒน์/);
     const panel = page.locator('.presenter-panel');
     async function openPanel() {
       if (await panel.evaluate(node => node.classList.contains('is-collapsed'))) await panel.locator('.presenter-toggle').click();
@@ -19,25 +19,30 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
       await openPanel();
       await panel.locator(`[data-presenter-user="${account}"]`).first().click();
     }
-    assert.equal(await panel.locator('[data-presenter-user]').count(), 7);
+    assert.equal(await panel.locator('[data-presenter-user]').count(), 8);
     assert.equal(await panel.locator('.presenter-toggle').getAttribute('aria-expanded'), 'false');
+    await selectRole('00000003');
+    await page.locator('#submitPanel:not(.hidden)').waitFor();
+    assert.match(await page.locator('#submitPanel').innerText(), /กรุณาเพิ่มวัตถุประสงค์และวิธีดำเนินงาน/);
+    assert.match(await page.locator('#submitButton').innerText(), /ส่งฉบับแก้ไข/);
     for (const [account, name] of [
-      ['00000002', 'นักเรียน ข'],
-      ['advisor@example.com', 'อาจารย์ ก'],
-      ['00000001', 'นักเรียน ก'],
-      ['coadvisor@example.com', 'อาจารย์ ข'],
-      ['schooladvisor@example.com', 'อาจารย์ ค'],
+      ['00000002', 'พิมพ์ชนก ศิริวัฒน์'],
+      ['advisor@example.com', 'ดร. กานต์ธิดา สุขสกุล'],
+      ['00000001', 'ธันวา พิพัฒน์'],
+      ['coadvisor@example.com', 'รศ. ดร. วรเมธ ธีรพงศ์'],
+      ['schooladvisor@example.com', 'อาจารย์ มาลินี สุขใจ'],
       ['admin@example.com', 'ผู้ดูแลระบบ']
     ]) {
       await selectRole(account);
       await page.waitForFunction(expected => document.querySelector('#workspaceTitle')?.textContent.includes(expected), name);
     }
+    assert.equal(await page.locator('.agent-showcase').count(), 0);
     await openPanel();
     await panel.locator('[data-presenter-reset]').click();
-    await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('นักเรียน ก'));
+    await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('ธันวา พิพัฒน์'));
     assert.ok((await panel.locator('a[download]').getAttribute('href')).endsWith('.pdf'));
     await selectRole('advisor@example.com');
-    await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('อาจารย์ ก'));
+    await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('ดร. กานต์ธิดา สุขสกุล'));
     await page.locator('#reviewPanel:not(.hidden)').waitFor();
     await page.locator('[data-review-action="ขอแก้ไข"]:visible').first().click();
     const revision = page.locator('.review-decision-form:visible').first();
@@ -54,7 +59,7 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     await page.locator('[data-review-action="อนุมัติ"]:visible').first().click();
     await page.locator('.review-decision-form:visible [type="submit"]').first().click();
     await selectRole('00000002');
-    await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('นักเรียน ข'));
+    await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('พิมพ์ชนก ศิริวัฒน์'));
     await page.waitForTimeout(600);
     assert.match(await page.locator('#overviewPanel').innerText(), /อนุมัติ|ส่งแล้ว/);
     console.log('Presenter role switching, revision, resubmission, approval and reset passed');
