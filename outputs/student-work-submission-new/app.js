@@ -915,7 +915,7 @@ function renderNotificationSummary(summary, projects = []) {
   const projectMap = Object.fromEntries(projects.map(project => [project.projectId, project]));
   const stageTitles = { progress_1: 'รายงานความก้าวหน้า', proposal: 'โครงร่างโครงงาน', final_report: 'รายงานฉบับสมบูรณ์' };
   elements.notificationSummary.innerHTML = `
-    <div class="section-head"><div><span class="eyebrow">Notification Agent</span><h2>สรุปการแจ้งเตือนกำหนดส่ง</h2><p>รายการแจ้งเตือนและผู้รับในโครงงานที่ดูแล</p></div></div>
+    <div class="section-head"><div><span class="eyebrow">การแจ้งเตือน</span><h2>สรุปการแจ้งเตือนกำหนดส่ง</h2><p>รายการแจ้งเตือนและผู้รับในโครงงานที่ดูแล</p></div></div>
     <div class="notification-metrics">
       <div><span>ผู้รับไม่ซ้ำ</span><strong>${escapeHtml(data.people || 0)}</strong><small>คน</small></div>
       <div><span>อีเมลที่ส่ง</span><strong>${escapeHtml(data.deliveries || 0)}</strong><small>ครั้ง</small></div>
