@@ -719,13 +719,23 @@ function updateStudentNavigation(isStudent) {
 function renderStudentNavigationBadges(projects, submissions) {
   const workButton = document.querySelector('.nav-list [data-view="submit"]');
   const historyButton = document.querySelector('.nav-list [data-view="history"]');
-  const needsAction = projects.some(project => {
+  const actionProjects = projects.filter(project => {
     const step = project.progressCurrent || {};
     return step.processId && !['submitted', 'reviewing', 'approved', 'completed'].includes(step.status);
   });
-  const revisions = latestSubmissions(submissions).filter(item => item.status === 'ขอแก้ไข').length;
-  if (workButton) workButton.innerHTML = `งานที่ต้องส่ง${needsAction ? '<span class="student-nav-task" aria-label="มีงานที่ต้องทำ">ต้องทำ</span>' : ''}`;
-  if (historyButton) historyButton.innerHTML = `ประวัติส่งคืนแก้ไข${revisions ? `<span class="student-nav-revisions" aria-label="งานที่ต้องแก้ไข ${revisions} รายการ">${escapeHtml(revisions)}</span>` : ''}`;
+  const workSignature = actionProjects.map(project => `${project.projectId}:${project.progressCurrent.processId}:${project.progressCurrent.status}:${project.progressCurrent.dueDate || ''}`).sort().join('|');
+  const revisions = latestSubmissions(submissions).filter(item => item.status === 'ขอแก้ไข');
+  const historySignature = revisions.map(item => `${item.submissionId}:${item.updatedAt || item.createdAt || ''}`).sort().join('|');
+  state.studentBadgeSignatures = { submit: workSignature, history: historySignature };
+  const workUnread = workSignature && localStorage.getItem(studentBadgeKey('submit')) !== workSignature;
+  const historyUnread = historySignature && localStorage.getItem(studentBadgeKey('history')) !== historySignature;
+  if (workButton) workButton.innerHTML = `งานที่ต้องส่ง${workUnread ? '<span class="student-nav-task" aria-label="มีงานใหม่ที่ต้องดู">ต้องทำ</span>' : ''}`;
+  if (historyButton) historyButton.innerHTML = `ประวัติส่งคืนแก้ไข${historyUnread ? `<span class="student-nav-revisions" aria-label="มีงานส่งคืนให้ดู ${revisions.length} รายการ">${escapeHtml(revisions.length)}</span>` : ''}`;
+}
+
+function studentBadgeKey(view) {
+  const user = state.auth?.user || {};
+  return `projectflow_${REQUESTED_DEMO ? 'demo' : 'live'}_seen_${user.studentId || user.userId || ''}_${view}`;
 }
 
 function updateStudentBrand(isStudent) {
@@ -733,7 +743,7 @@ function updateStudentBrand(isStudent) {
   if (!sidebar) return;
   const mark = sidebar.querySelector('.brand-mark');
   const title = sidebar.querySelector('.brand-line strong');
-  const subtitle = sidebar.querySelector('.brand-line span');
+  const subtitle = sidebar.querySelector('.brand-line > div > span');
   if (isStudent) {
     if (mark) mark.textContent = 'วมว.';
     if (title) title.textContent = 'วมว.';
@@ -2136,6 +2146,11 @@ function switchView(view) {
   document.querySelectorAll('.view-panel').forEach(panel => panel.classList.add('hidden'));
   document.getElementById(`${view}Panel`).classList.remove('hidden');
   document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
+  if (state.auth?.user?.role === 'student' && ['submit', 'history'].includes(view)) {
+    const signature = state.studentBadgeSignatures?.[view];
+    if (signature) localStorage.setItem(studentBadgeKey(view), signature);
+    renderStudentNavigationBadges(state.dashboard?.projects || [], state.dashboard?.submissions || []);
+  }
 }
 
 async function api(action, payload = {}) {

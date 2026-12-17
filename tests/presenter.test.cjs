@@ -11,6 +11,8 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     await page.goto(url);
     await page.locator('#appView:not(.hidden)').waitFor();
     assert.match(await page.locator('#workspaceTitle').innerText(), /ธันวา พิพัฒน์/);
+    assert.equal(await page.locator('.sidebar-logos img').count(), 2);
+    assert.equal(await page.locator('.sidebar-logos img').first().evaluate(image => image.naturalWidth > 0), true);
     const panel = page.locator('.presenter-panel');
     async function openPanel() {
       if (await panel.evaluate(node => node.classList.contains('is-collapsed'))) await panel.locator('.presenter-toggle').click();
@@ -25,6 +27,12 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     await page.locator('#submitPanel:not(.hidden)').waitFor();
     assert.match(await page.locator('#submitPanel').innerText(), /กรุณาเพิ่มวัตถุประสงค์และวิธีดำเนินงาน/);
     assert.match(await page.locator('#submitButton').innerText(), /ส่งฉบับแก้ไข/);
+    assert.equal(await page.locator('[data-view="submit"] .student-nav-task').count(), 0);
+    assert.equal(await page.locator('[data-view="history"] .student-nav-revisions').count(), 1);
+    await page.locator('[data-view="history"]:visible').click();
+    assert.equal(await page.locator('[data-view="history"] .student-nav-revisions').count(), 0);
+    await selectRole('00000003');
+    assert.equal(await page.locator('[data-view="history"] .student-nav-revisions').count(), 0);
     for (const [account, name] of [
       ['00000002', 'พิมพ์ชนก ศิริวัฒน์'],
       ['advisor@example.com', 'ดร. กานต์ธิดา สุขสกุล'],
