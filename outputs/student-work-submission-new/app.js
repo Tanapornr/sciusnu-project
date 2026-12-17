@@ -1,5 +1,6 @@
 const CONFIG = window.STUDENT_SUBMIT_CONFIG || {};
 const REQUESTED_DEMO = new URLSearchParams(window.location.search).get('demo') === '1';
+const PRESENTER_MODE = REQUESTED_DEMO && new URLSearchParams(window.location.search).get('presenter') === '1';
 const STORAGE_KEY = REQUESTED_DEMO ? 'projectflow_demo_auth_v2' : 'projectflow_auth_v1';
 const DEMO_KEY = 'projectflow_demo_data_v4';
 const DEFAULT_VIEW = document.body.dataset.defaultView || '';
@@ -67,8 +68,15 @@ const elements = {
 function boot() {
   enhanceLoginView();
 
-  const studentPreview = REQUESTED_DEMO && new URLSearchParams(window.location.search).get('student') === '1';
-  if (studentPreview) {
+  const studentPreview = REQUESTED_DEMO && !PRESENTER_MODE && new URLSearchParams(window.location.search).get('student') === '1';
+  if (PRESENTER_MODE) {
+    const store = getDemoStore();
+    const storedUserId = getAuth()?.provider === 'presenter' ? getAuth().user?.userId : '';
+    const user = store.users.find(item => item.userId === storedUserId) || store.users.find(item => item.userId === '00000001');
+    const { password, ...safeUser } = user;
+    state.auth = { token: `presenter-${user.userId}-${Date.now()}`, user: safeUser, provider: 'presenter' };
+    saveAuth(state.auth);
+  } else if (studentPreview) {
     const store = getDemoStore();
     const sample = store.submissions.find(item => item.submissionId === 'DEMO-001');
     if (sample && sample.status === 'ส่งแล้ว') {
@@ -87,14 +95,69 @@ function boot() {
     state.auth = getAuth();
   }
   bindEvents();
+  if (PRESENTER_MODE) initPresenterControls();
 
   if (hasStoredAuth(state.auth)) {
     renderLoadingShell();
     showApp();
-    loadDashboard({ restore: true });
+    loadDashboard({ restore: true }).then(loaded => {
+      if (loaded && PRESENTER_MODE) {
+        const view = sessionStorage.getItem('projectflow_presenter_view') || 'overview';
+        sessionStorage.removeItem('projectflow_presenter_view');
+        switchView(view);
+      }
+    });
   } else {
     showLogin();
   }
+}
+
+function initPresenterControls() {
+  const panel = document.createElement('aside');
+  panel.className = 'presenter-panel';
+  panel.setAttribute('aria-label', 'เส้นทางนำเสนอระบบ');
+  panel.innerHTML = `
+    <button type="button" class="presenter-toggle" aria-expanded="true">เส้นทางนำเสนอ <span>⌄</span></button>
+    <div class="presenter-body">
+      <p>ข้อมูลสมมติ · สลับบทบาทได้ทันที</p>
+      <ol>
+        <li><button type="button" data-presenter-user="00000002">นักเรียน ข</button><span>ดูว่าเพื่อนส่งงานแล้ว</span></li>
+        <li><button type="button" data-presenter-user="advisor@example.com" data-presenter-view="review">อาจารย์ ก</button><span>เปิดไฟล์และส่งกลับแก้ไข</span></li>
+        <li><button type="button" data-presenter-user="00000001">นักเรียน ก</button><span>อ่านคำแนะนำและส่ง PDF ฉบับแก้ไข</span></li>
+        <li><button type="button" data-presenter-user="advisor@example.com" data-presenter-view="review">อาจารย์ ก</button><span>อนุมัติฉบับใหม่</span></li>
+        <li><button type="button" data-presenter-user="coadvisor@example.com">อาจารย์ ข</button><span>ที่ปรึกษาร่วม ดูอย่างเดียว</span></li>
+        <li><button type="button" data-presenter-user="schooladvisor@example.com">อาจารย์ ค</button><span>ที่ปรึกษาโรงเรียน ดูอย่างเดียว</span></li>
+        <li><button type="button" data-presenter-user="admin@example.com">ผู้ดูแลระบบ</button><span>ดู 30 โครงงานและการแจ้งเตือน</span></li>
+      </ol>
+      <div class="presenter-tools"><a href="demo-project.pdf" download="โครงงานตัวอย่าง.pdf">ดาวน์โหลด PDF สำหรับส่งงาน</a><button type="button" data-presenter-reset>เริ่มข้อมูลใหม่</button></div>
+      <small>การกดส่งและอนุมัติในหน้านี้บันทึกเฉพาะเบราว์เซอร์นี้</small>
+    </div>`;
+  document.body.appendChild(panel);
+  panel.querySelector('.presenter-toggle').addEventListener('click', event => {
+    const collapsed = panel.classList.toggle('is-collapsed');
+    event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+  });
+  panel.addEventListener('click', event => {
+    const role = event.target.closest('[data-presenter-user]');
+    if (role) {
+      switchPresenterUser(role.dataset.presenterUser, role.dataset.presenterView || 'overview');
+      return;
+    }
+    if (event.target.closest('[data-presenter-reset]')) {
+      localStorage.removeItem(DEMO_KEY);
+      switchPresenterUser('00000001', 'overview');
+    }
+  });
+}
+
+function switchPresenterUser(userId, view) {
+  if (!PRESENTER_MODE) return;
+  const user = getDemoStore().users.find(item => item.userId === userId);
+  if (!user) return;
+  const { password, ...safeUser } = user;
+  saveAuth({ token: `presenter-${userId}-${Date.now()}`, user: safeUser, provider: 'presenter' });
+  sessionStorage.setItem('projectflow_presenter_view', view);
+  window.location.reload();
 }
 
 function enhanceLoginView() {
