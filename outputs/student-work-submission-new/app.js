@@ -114,10 +114,10 @@ function boot() {
 
 function initPresenterControls() {
   const panel = document.createElement('aside');
-  panel.className = 'presenter-panel';
+  panel.className = 'presenter-panel is-collapsed';
   panel.setAttribute('aria-label', 'เส้นทางนำเสนอระบบ');
   panel.innerHTML = `
-    <button type="button" class="presenter-toggle" aria-expanded="true">เส้นทางนำเสนอ <span>⌄</span></button>
+    <button type="button" class="presenter-toggle" aria-expanded="false"><span class="presenter-toggle-full">เส้นทางนำเสนอ</span><span class="presenter-toggle-short">บทบาท</span><span aria-hidden="true">⌄</span></button>
     <div class="presenter-body">
       <p>ข้อมูลสมมติ · สลับบทบาทได้ทันที</p>
       <ol>
@@ -136,6 +136,12 @@ function initPresenterControls() {
   panel.querySelector('.presenter-toggle').addEventListener('click', event => {
     const collapsed = panel.classList.toggle('is-collapsed');
     event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !panel.classList.contains('is-collapsed')) {
+      panel.classList.add('is-collapsed');
+      panel.querySelector('.presenter-toggle').setAttribute('aria-expanded', 'false');
+    }
   });
   panel.addEventListener('click', event => {
     const role = event.target.closest('[data-presenter-user]');

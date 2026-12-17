@@ -4629,7 +4629,7 @@ body, button, input, select, textarea, table {
 .agent-code pre { overflow-x: auto; padding: 1rem; border-radius: 10px; background: #25282b; color: #f9f6f2; font-size: .8rem; }
 .calendar-save-link { color: #bd4815; font-size: .8rem; font-weight: 800; white-space: nowrap; }
 
-.presenter-panel { position: fixed; right: 18px; bottom: 18px; z-index: 10050; width: min(350px, calc(100vw - 24px)); max-height: min(84vh, 780px); overflow: auto; border: 1px solid #f0d7c7; border-radius: 20px; background: #fff; box-shadow: 0 20px 70px #2d1b102b; color: #26313d; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.presenter-panel { position: fixed; right: 10px; bottom: 10px; z-index: 10050; width: min(350px, calc(100vw - 20px)); max-height: min(84vh, 780px); overflow: auto; border: 1px solid #f0d7c7; border-radius: 20px; background: #fff; box-shadow: 0 20px 70px #2d1b102b; color: #26313d; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .presenter-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 17px; border: 0; background: #ea5b14; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 .presenter-body { padding: 13px 16px 16px; }
 .presenter-body > p { margin: 0 0 11px; color: #657080; font-size: .83rem; }
@@ -4641,6 +4641,11 @@ body, button, input, select, textarea, table {
 .presenter-tools { display: flex; gap: 9px; flex-wrap: wrap; margin: 12px 0 8px; }
 .presenter-tools a, .presenter-tools button { border: 1px solid #ead3c7; border-radius: 9px; padding: 7px 9px; background: #fff8f4; color: #a53c0f; font: inherit; font-size: .78rem; font-weight: 800; text-decoration: none; cursor: pointer; }
 .presenter-body > small { color: #7e8794; line-height: 1.4; }
+.presenter-toggle-short { display: none; }
+.presenter-panel.is-collapsed { width: auto; max-height: none; border-radius: 14px; }
+.presenter-panel.is-collapsed .presenter-toggle { gap: 7px; padding: 9px 11px; font-size: .78rem; }
+.presenter-panel.is-collapsed .presenter-toggle-full { display: none; }
+.presenter-panel.is-collapsed .presenter-toggle-short { display: inline; }
 .presenter-panel.is-collapsed .presenter-body { display: none; }
 .student-calendar-item { grid-template-columns: 52px minmax(0,1fr) auto; }
 @media (max-width: 760px) { .admin-metrics, .agent-steps { grid-template-columns: 1fr; } .student-calendar-item { grid-template-columns: 52px minmax(0,1fr); } .calendar-save-link { grid-column: 2; } }
