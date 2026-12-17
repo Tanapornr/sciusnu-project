@@ -71,8 +71,9 @@ function boot() {
   const studentPreview = REQUESTED_DEMO && !PRESENTER_MODE && new URLSearchParams(window.location.search).get('student') === '1';
   if (PRESENTER_MODE) {
     const store = getDemoStore();
+    const requestedUserId = new URLSearchParams(window.location.search).get('role');
     const storedUserId = getAuth()?.provider === 'presenter' ? getAuth().user?.userId : '';
-    const user = store.users.find(item => item.userId === storedUserId) || store.users.find(item => item.userId === '00000001');
+    const user = store.users.find(item => item.userId === requestedUserId) || store.users.find(item => item.userId === storedUserId) || store.users.find(item => item.userId === '00000001');
     const { password, ...safeUser } = user;
     state.auth = { token: `presenter-${user.userId}-${Date.now()}`, user: safeUser, provider: 'presenter' };
     saveAuth(state.auth);
@@ -102,9 +103,10 @@ function boot() {
     showApp();
     loadDashboard({ restore: true }).then(loaded => {
       if (loaded && PRESENTER_MODE) {
-        const view = sessionStorage.getItem('projectflow_presenter_view') || 'overview';
+        const view = new URLSearchParams(window.location.search).get('view') || sessionStorage.getItem('projectflow_presenter_view') || 'overview';
         sessionStorage.removeItem('projectflow_presenter_view');
-        switchView(view);
+        const button = document.querySelector(`[data-view="${CSS.escape(view)}"]`);
+        if (button && !button.classList.contains('hidden')) switchView(view);
       }
     });
   } else {
@@ -130,7 +132,7 @@ function initPresenterControls() {
         <li><button type="button" data-presenter-user="schooladvisor@example.com">อาจารย์ มาลินี สุขใจ</button><span>ที่ปรึกษาโรงเรียน ดูอย่างเดียว</span></li>
         <li><button type="button" data-presenter-user="admin@example.com">ผู้ดูแลระบบ</button><span>ดู 30 โครงงานและการแจ้งเตือน</span></li>
       </ol>
-      <div class="presenter-tools"><a href="demo-project.pdf" download="โครงงานตัวอย่าง.pdf">ดาวน์โหลด PDF สำหรับส่งงาน</a><button type="button" data-presenter-reset>เริ่มข้อมูลใหม่</button></div>
+      <div class="presenter-tools"><a href="demo-guide.html" target="_blank" rel="noopener">รายการหน้าสาธิตทั้งหมด</a><a href="demo-project.pdf" download="โครงงานตัวอย่าง.pdf">ดาวน์โหลด PDF สำหรับส่งงาน</a><button type="button" data-presenter-reset>เริ่มข้อมูลใหม่</button></div>
       <small>การกดส่งและอนุมัติในหน้านี้บันทึกเฉพาะเบราว์เซอร์นี้</small>
     </div>`;
   document.body.appendChild(panel);
@@ -163,8 +165,10 @@ function switchPresenterUser(userId, view) {
   if (!user) return;
   const { password, ...safeUser } = user;
   saveAuth({ token: `presenter-${userId}-${Date.now()}`, user: safeUser, provider: 'presenter' });
-  sessionStorage.setItem('projectflow_presenter_view', view);
-  window.location.reload();
+  const url = new URL(window.location.href);
+  url.searchParams.set('role', userId);
+  url.searchParams.set('view', view);
+  window.location.href = url.href;
 }
 
 function enhanceLoginView() {
@@ -2133,6 +2137,12 @@ function switchView(view) {
   document.querySelectorAll('.view-panel').forEach(panel => panel.classList.add('hidden'));
   document.getElementById(`${view}Panel`).classList.remove('hidden');
   document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
+  if (PRESENTER_MODE && state.auth?.user) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('role', state.auth.user.userId);
+    url.searchParams.set('view', view);
+    window.history.replaceState(null, '', url);
+  }
   if (state.auth?.user?.role === 'student' && ['submit', 'history'].includes(view)) {
     const signature = state.studentBadgeSignatures?.[view];
     if (signature) localStorage.setItem(studentBadgeKey(view), signature);

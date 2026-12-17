@@ -10,6 +10,7 @@ const files = [
   'student.html',
   'advisor.html',
   'admin.html',
+  'demo-guide.html',
   'style.css',
   'logo-banner-scius.png',
   'logo-scius-original.png',
