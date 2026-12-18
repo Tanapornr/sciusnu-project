@@ -1074,11 +1074,15 @@ function sendProjectEmail_(to, subject, body, card) {
       '<td style="padding:10px 12px;border-bottom:1px solid #e8eaed;color:#242933;font-weight:700;vertical-align:top">' + esc(detail[1] || '-') + '</td></tr>';
   }).join('');
   var url = String(SETTINGS.webUrl || 'https://sciusnu-project.vercel.app').replace(/\/$/, '') + '/';
+  var sciusLogoUrl = url + 'logo-scius-original.png';
+  var nuLogoUrl = url + 'logo-nu-original.png';
   var html = '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
     '<body style="margin:0;padding:24px 10px;background:#edf0f4;font-family:Arial,Tahoma,sans-serif;color:#242933">' +
     '<div style="max-width:440px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(25,31,42,.12)">' +
     '<div style="padding:28px 24px;text-align:center;background:#22272e;color:#fff">' +
-    '<div style="display:inline-block;padding:6px 14px;border:1px solid #747b85;border-radius:20px;font-size:12px;font-weight:700">SCIUS <span style="color:#f47925">NU</span></div>' +
+    '<div style="display:inline-block;padding:7px 12px;border-radius:38px;background:#fff;white-space:nowrap">' +
+    '<img src="' + esc(sciusLogoUrl) + '" alt="ตรา วมว." width="54" height="54" style="display:inline-block;width:54px;height:54px;object-fit:contain;vertical-align:middle;margin-right:12px">' +
+    '<img src="' + esc(nuLogoUrl) + '" alt="ตรามหาวิทยาลัยนเรศวร" width="54" height="54" style="display:inline-block;width:54px;height:54px;object-fit:contain;vertical-align:middle"></div>' +
     '<h1 style="font-size:19px;margin:16px 0 5px">ระบบติดตามโครงงาน โครงการ วมว.</h1>' +
     '<p style="font-size:12px;color:#cbd0d7;margin:0">ศูนย์มหาวิทยาลัยนเรศวร</p></div>' +
     '<div style="padding:25px 22px 30px;text-align:center">' +
