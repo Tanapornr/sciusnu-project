@@ -71,6 +71,16 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('พิมพ์ชนก ศิริวัฒน์'));
     await page.waitForTimeout(600);
     assert.match(await page.locator('#overviewPanel').innerText(), /อนุมัติ|ส่งแล้ว/);
+    const resetUrl = new URL(url);
+    resetUrl.searchParams.set('reset', '1');
+    resetUrl.searchParams.set('role', 'advisor@example.com');
+    resetUrl.searchParams.set('view', 'review');
+    await page.goto(resetUrl.href);
+    await page.locator('#reviewPanel:not(.hidden)').waitFor();
+    assert.ok(await page.locator('[data-review-action="ขอแก้ไข"]:visible').count() > 0);
+    assert.equal(new URL(page.url()).searchParams.has('reset'), false);
+    await selectRole('00000002');
+    assert.match(await page.locator('#overviewPanel').innerText(), /ส่งแล้ว/);
     console.log('Presenter role switching, revision, resubmission, approval and reset passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

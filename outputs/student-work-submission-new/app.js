@@ -68,6 +68,13 @@ const elements = {
 function boot() {
   enhanceLoginView();
 
+  if (PRESENTER_MODE && new URLSearchParams(window.location.search).get('reset') === '1') {
+    resetPresenterDemo();
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('reset');
+    window.history.replaceState(null, '', cleanUrl.href);
+  }
+
   const studentPreview = REQUESTED_DEMO && !PRESENTER_MODE && new URLSearchParams(window.location.search).get('student') === '1';
   if (PRESENTER_MODE) {
     const store = getDemoStore();
@@ -153,10 +160,17 @@ function initPresenterControls() {
       return;
     }
     if (event.target.closest('[data-presenter-reset]')) {
-      localStorage.removeItem(DEMO_KEY);
+      resetPresenterDemo();
       switchPresenterUser('00000001', 'overview');
     }
   });
+}
+
+function resetPresenterDemo() {
+  localStorage.removeItem(DEMO_KEY);
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith('projectflow_demo_seen_')) localStorage.removeItem(key);
+  }
 }
 
 function switchPresenterUser(userId, view) {
