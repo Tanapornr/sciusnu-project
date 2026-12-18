@@ -55,6 +55,16 @@ emailContext.sendProjectEmail_('friend@example.com', 'ตัวอย่าง�
   action: 'ดูงานของกลุ่ม'
 });
 fs.writeFileSync(path.join(target, 'email-preview.html'), emailPreview, 'utf8');
+for (const days of [7, 3]) {
+  emailContext.sendProjectEmail_('student@example.com', 'ตัวอย่างอีเมลเตือนกำหนดส่ง', 'ตัวอย่างข้อความ', {
+    badge: `ก่อนกำหนด ${days} วัน`, title: 'ใกล้ถึงกำหนดส่งงาน', greeting: 'เรียน ธันวา พิพัฒน์',
+    description: 'ระบบช่วยเตือนกำหนดส่งของโครงงานที่ยังไม่ได้รับการอนุมัติ',
+    project: { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' },
+    details: [['งานที่ต้องส่ง', 'รายงานความก้าวหน้า'], ['กำหนดส่ง', '26 ธ.ค. 2569 23:59 น.'], ['สถานะ', 'รอการส่งหรืออนุมัติ']],
+    action: 'ดูรายละเอียดโครงงาน'
+  });
+  fs.writeFileSync(path.join(target, `email-preview-deadline-${days}.html`), emailPreview, 'utf8');
+}
 for (const [file, role, name, action] of [
   ['email-preview-main-advisor.html', 'อาจารย์ที่ปรึกษาหลัก', 'ดร. กานต์ธิดา สุขสกุล', 'เปิดงานที่รอตรวจ'],
   ['email-preview-co-advisor.html', 'อาจารย์ที่ปรึกษาร่วม', 'รศ. ดร. วรเมธ ธีรพงศ์', 'ดูไฟล์และประวัติ'],
