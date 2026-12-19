@@ -736,6 +736,15 @@ function sendDemoCard_(payload) {
     var day = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMdd');
     var countKey = 'DEMO_EMAIL_COUNT_' + day;
     var lastKey = 'DEMO_EMAIL_LAST_' + kind;
+    var deadlineKey = kind === 'deadline' ? 'DEMO_DEADLINE_' + sign_(String(payload.processId || '') + '|' + String(payload.dueDate || '')) : '';
+    if (deadlineKey) {
+      var previous = properties.getProperty(deadlineKey);
+      if (previous) {
+        var repeated = JSON.parse(previous);
+        repeated.alreadySent = true;
+        return repeated;
+      }
+    }
     var count = Number(properties.getProperty(countKey) || 0);
     if (count >= 100) throw new Error('ส่งการ์ดสาธิตครบ 100 ครั้งสำหรับวันนี้แล้ว');
     if (Date.now() - Number(properties.getProperty(lastKey) || 0) < 10000) throw new Error('เพิ่งส่งการ์ดชนิดนี้ กรุณารอ 10 วินาที');
@@ -768,14 +777,15 @@ function sendDemoCard_(payload) {
       card.project = project;
       var demoUrl = String(SETTINGS.webUrl || 'https://sciusnu-project.vercel.app').replace(/\/$/, '') + '/?demo=1&presenter=1&role=';
       card.actionUrl = kind === 'submission'
-        ? demoUrl + 'advisor%40example.com&view=review'
-        : demoUrl + '00000001&view=' + (kind === 'revision' ? 'submit' : 'history');
+        ? demoUrl + 'advisor%40example.com&view=review&scenario=submission'
+        : demoUrl + '00000001&view=' + (kind === 'revision' ? 'submit' : 'history') + '&scenario=' + kind;
       sendProjectEmail_(recipient, '[ProjectFlow] การ์ดสาธิต — ' + card.title, card.description + (note ? '\n' + note : ''), card);
       result = { recipient: recipient, emailSent: true, kind: kind };
       audit_('demo_presenter', 'sendDemoCard', kind + ' ' + recipient);
     }
     properties.setProperty(countKey, String(count + 1));
     properties.setProperty(lastKey, String(Date.now()));
+    if (deadlineKey && result.emailSent && result.calendarCreated) properties.setProperty(deadlineKey, JSON.stringify(result));
     return result;
   } finally {
     lock.releaseLock();

@@ -81,6 +81,24 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     assert.equal(new URL(page.url()).searchParams.has('reset'), false);
     await selectRole('00000002');
     assert.match(await page.locator('#overviewPanel').innerText(), /ส่งแล้ว/);
+    const cardUrl = new URL(url);
+    cardUrl.searchParams.set('role', 'advisor@example.com');
+    cardUrl.searchParams.set('view', 'review');
+    cardUrl.searchParams.set('scenario', 'submission');
+    await page.goto(cardUrl.href);
+    await page.locator('#reviewPanel:not(.hidden)').waitFor();
+    assert.ok(await page.locator('[data-review-action="อนุมัติ"]:visible').count() > 0, 'submission email must open an actionable review');
+    cardUrl.searchParams.set('role', '00000001');
+    cardUrl.searchParams.set('view', 'submit');
+    cardUrl.searchParams.set('scenario', 'revision');
+    await page.goto(cardUrl.href);
+    await page.locator('#submitPanel:not(.hidden)').waitFor();
+    assert.match(await page.locator('#submitPanel').innerText(), /ส่งฉบับแก้ไข/);
+    cardUrl.searchParams.set('view', 'history');
+    cardUrl.searchParams.set('scenario', 'approval');
+    await page.goto(cardUrl.href);
+    await page.locator('#historyPanel:not(.hidden)').waitFor();
+    assert.match(await page.locator('#historyPanel').innerText(), /อนุมัติ/);
     console.log('Presenter role switching, revision, resubmission, approval and reset passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

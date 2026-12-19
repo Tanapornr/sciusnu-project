@@ -75,6 +75,7 @@ function boot() {
     cleanUrl.searchParams.delete('reset');
     window.history.replaceState(null, '', cleanUrl.href);
   }
+  if (PRESENTER_MODE) applyEmailCardScenario();
 
   const studentPreview = REQUESTED_DEMO && !PRESENTER_MODE && new URLSearchParams(window.location.search).get('student') === '1';
   if (PRESENTER_MODE) {
@@ -127,6 +128,24 @@ function boot() {
   } else {
     showLogin();
   }
+}
+
+function applyEmailCardScenario() {
+  const scenario = new URLSearchParams(window.location.search).get('scenario');
+  if (!['submission', 'revision', 'approval'].includes(scenario)) return;
+  const store = getDemoStore();
+  const item = store.submissions.find(submission => submission.submissionId === 'DEMO-001');
+  if (item) {
+    item.status = scenario === 'revision' ? 'ขอแก้ไข' : scenario === 'approval' ? 'อนุมัติ' : 'ส่งแล้ว';
+    item.reviewerId = scenario === 'submission' ? '' : 'advisor@example.com';
+    item.reviewerName = scenario === 'submission' ? '' : 'ดร. กานต์ธิดา สุขสกุล';
+    item.reviewerNote = scenario === 'revision' ? 'กรุณาปรับปรุงรายงานตามข้อเสนอแนะของอาจารย์' : '';
+    item.updatedAt = new Date().toISOString();
+    setDemoStore(store);
+  }
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.searchParams.delete('scenario');
+  window.history.replaceState(null, '', cleanUrl.href);
 }
 
 async function redeemEmailLink(token) {
@@ -582,15 +601,16 @@ async function handleCreateProject(event) {
 async function handleUpdateDeadline(event) {
   event.preventDefault();
   const button = document.getElementById('saveAllDeadlinesButton');
+  if (button?.disabled) return;
   try {
     if (!elements.deadlineAt.value) throw new Error('กรุณากำหนดวันและเวลา');
-    if (button) button.disabled = true;
+    if (button) setBusy(button, true, 'กำลังบันทึกและส่งอีเมล…');
     const result = await api('updateAllDeadlines', {
       processId: elements.deadlineStage.value,
       dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
     const message = isDemoMode() && PRESENTER_MODE
-      ? `บันทึกกำหนดส่งสาธิต ${result.updated || 0}/${result.total || 0} โครงงาน · เวลาสาธิต ${new Date(result.dueDate).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' })} · ส่งการ์ดอีเมลถึง tanapornr68@nu.ac.th ${result.demoEmailSent ? 'สำเร็จ' : 'ไม่สำเร็จ'} · Google Calendar ${result.calendarCreated ? 'สร้างแล้ว' : 'ยังไม่สำเร็จ'}${result.demoEmailError ? ` · ${result.demoEmailError}` : ''}`
+      ? `${result.alreadySent ? 'รายการนี้ส่งแล้ว ไม่ส่งซ้ำ' : 'บันทึกกำหนดส่งสาธิต'} ${result.updated || 0}/${result.total || 0} โครงงาน · เวลาสาธิต ${new Date(result.dueDate).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' })} · ส่งการ์ดอีเมลถึง tanapornr68@nu.ac.th ${result.demoEmailSent ? 'สำเร็จ' : 'ไม่สำเร็จ'} · Google Calendar ${result.calendarCreated ? 'สร้างแล้ว' : 'ยังไม่สำเร็จ'}${result.demoEmailError ? ` · ${result.demoEmailError}` : ''}`
       : `บันทึกกำหนดส่ง ${result.updated || 0}/${result.total || 0} โครงงาน · Calendar ${result.calendarCreated || 0} รายการ · อีเมลนักเรียนที่เชิญได้ ${result.calendarInvitees || 0} คน`;
     const resultBox = document.getElementById('bulkDeadlineResult');
     if (resultBox) {
@@ -598,9 +618,11 @@ async function handleUpdateDeadline(event) {
       resultBox.classList.remove('hidden');
     }
     toast(message, !!result.failures?.length || !!result.demoEmailError);
+    if (button) button.textContent = '✓ บันทึกและส่งแล้ว';
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
+    if (button) button.textContent = 'ลองบันทึกอีกครั้ง';
   } finally {
     if (button) button.disabled = false;
   }
@@ -2924,7 +2946,8 @@ async function demoApi(action, payload) {
     return { total: store.projects.length, updated: store.projects.length,
       dueDate: savedDueDate,
       calendarCreated: live.calendarCreated ? 1 : 0, calendarInvitees: live.calendarInviteSent ? 1 : 0,
-      demoEmailSent: !!live.emailSent, demoEmailError: live.demoEmailError || live.errors?.join(' · ') || '', failures: [] };
+      demoEmailSent: !!live.emailSent, alreadySent: !!live.alreadySent,
+      demoEmailError: live.demoEmailError || live.errors?.join(' · ') || '', failures: [] };
   }
 
   if (action === 'installDeadlineAutomation') {
