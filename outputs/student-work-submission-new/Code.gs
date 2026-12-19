@@ -765,6 +765,10 @@ function sendDemoCard_(payload) {
       };
       var card = cards[kind];
       card.project = project;
+      var demoUrl = String(SETTINGS.webUrl || 'https://sciusnu-project.vercel.app').replace(/\/$/, '') + '/?demo=1&presenter=1&role=';
+      card.actionUrl = kind === 'submission'
+        ? demoUrl + 'advisor%40example.com&view=review'
+        : demoUrl + '00000001&view=' + (kind === 'revision' ? 'submit' : 'history');
       sendProjectEmail_(recipient, '[ProjectFlow] การ์ดสาธิต — ' + card.title, card.description + (note ? '\n' + note : ''), card);
       result = { recipient: recipient, emailSent: true, kind: kind };
       audit_('demo_presenter', 'sendDemoCard', kind + ' ' + recipient);
@@ -1260,7 +1264,7 @@ function sendProjectEmail_(to, subject, body, card) {
     '<span style="font-size:14px;color:#3f4651">' + esc(project.title || '') + '</span></div>' +
     '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:18px 0 20px;background:#f8f9fa;border-radius:12px;text-align:left;font-size:13px">' + rows + '</table>' +
     (card.callout ? '<div style="margin:0 0 20px;padding:14px 16px;border-left:4px solid ' + tone.button + ';border-radius:8px;background:' + tone.pale + ';text-align:left"><strong style="display:block;margin-bottom:6px;color:' + tone.ink + ';font-size:13px">ข้อเสนอแนะจากอาจารย์</strong><span style="color:#364152;font-size:14px;line-height:1.7">' + esc(card.callout) + '</span></div>' : '') +
-    '<a href="' + esc(url) + '" style="display:block;padding:13px 18px;border-radius:10px;background:' + tone.button + ';color:#fff;font-size:14px;font-weight:700;text-decoration:none">' + esc(card.action || 'เปิดระบบ') + '</a>' +
+    '<a href="' + esc(card.actionUrl || url) + '" style="display:block;padding:13px 18px;border-radius:10px;background:' + tone.button + ';color:#fff;font-size:14px;font-weight:700;text-decoration:none">' + esc(card.action || 'เปิดระบบ') + '</a>' +
     '<p style="margin:17px 0 0;font-size:11px;line-height:1.5;color:#9299a5">หากปุ่มเปิดไม่ได้ กรุณาเข้าเว็บไซต์ ' + esc(url) + '<br>อีเมลนี้ส่งโดยระบบอัตโนมัติ</p></div></div></body></html>';
   var message = { to: to, subject: subject, body: body, htmlBody: html };
   if (card.attachments && card.attachments.length) message.attachments = card.attachments;
