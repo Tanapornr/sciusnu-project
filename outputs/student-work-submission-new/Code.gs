@@ -737,7 +737,7 @@ function sendDemoCard_(payload) {
     var countKey = 'DEMO_EMAIL_COUNT_' + day;
     var lastKey = 'DEMO_EMAIL_LAST_' + kind;
     var count = Number(properties.getProperty(countKey) || 0);
-    if (count >= 25) throw new Error('ส่งการ์ดสาธิตครบ 25 ครั้งสำหรับวันนี้แล้ว');
+    if (count >= 100) throw new Error('ส่งการ์ดสาธิตครบ 100 ครั้งสำหรับวันนี้แล้ว');
     if (Date.now() - Number(properties.getProperty(lastKey) || 0) < 10000) throw new Error('เพิ่งส่งการ์ดชนิดนี้ กรุณารอ 10 วินาที');
     var result;
     if (kind === 'deadline') {
