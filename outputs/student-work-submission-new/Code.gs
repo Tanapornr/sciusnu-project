@@ -615,6 +615,12 @@ function installDeadlineAutomation_(user) {
   return { installed: true, schedule: 'ทุกวันประมาณ 08:00 น.' };
 }
 
+function authorizeCalendarAccess() {
+  var calendar = CalendarApp.getDefaultCalendar();
+  if (!calendar) throw new Error('ไม่พบ Google Calendar หลักของบัญชีที่เผยแพร่ระบบ');
+  return 'อนุญาต Google Calendar แล้ว: ' + calendar.getName();
+}
+
 function runOneMinuteDemo_(user) {
   requireAdmin_(user);
   var recipient = 'tanapornr68@nu.ac.th';
