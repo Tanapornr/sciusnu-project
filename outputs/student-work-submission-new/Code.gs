@@ -709,7 +709,7 @@ function calendarInviteAttachment_(recipient, due, stageTitle, eventId) {
   function stamp(value) { return Utilities.formatDate(value, 'UTC', "yyyyMMdd'T'HHmmss'Z'"); }
   var title = String(stageTitle || 'รายงานความก้าวหน้า');
   var uid = String(eventId || 'projectflow-demo-' + due.getTime() + '@sciusnu.nu.ac.th');
-  var organizer = Session.getEffectiveUser().getEmail() || 'sciusnu@nu.ac.th';
+  var organizer = PropertiesService.getScriptProperties().getProperty('CALENDAR_ORGANIZER_EMAIL') || 'tanapornro@nu.ac.th';
   var content = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ProjectFlow//SCiUS NU//TH', 'CALSCALE:GREGORIAN', 'METHOD:REQUEST',
     'BEGIN:VEVENT', 'UID:' + uid,
