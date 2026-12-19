@@ -61,6 +61,7 @@
         <button class="nav-item hidden" data-view="deadlines">กำหนดส่งทุกโครงงาน</button>
         <button class="nav-item hidden" data-view="projects">ลงทะเบียนโครงงาน</button>
         <button class="nav-item hidden" data-view="accounts">จัดการผู้ใช้งาน</button>
+        <button class="nav-item hidden" data-view="groups">Google Groups</button>
       </nav>
 
       <button id="logoutButton" class="ghost-button">ออกจากระบบ</button>
@@ -161,6 +162,28 @@
       </section>
 
       <!-- โค้ดส่วนนี้: หน้าจัดการระบบสำหรับผู้ดูแล ใช้เพิ่มผู้ใช้และเพิ่มโครงงาน -->
+      <section id="groupsPanel" class="view-panel hidden">
+        <article class="glass-card panel-card">
+          <div class="section-head"><div><span class="eyebrow">Google Groups</span><h2>กลุ่มผู้รับการแจ้งเตือน</h2><p>ตั้งค่าอีเมลกลุ่มหลังสร้าง Google Group ในบัญชี NU</p></div></div>
+          <p><a href="https://groups.google.com/" target="_blank" rel="noopener">เปิด Google Groups เพื่อสร้างกลุ่มและจัดการสมาชิก ↗</a></p>
+          <form id="groupConfigForm" class="stack">
+            <label>กลุ่มนักเรียนทั้งหมด <input id="groupStudentsEmail" type="email" placeholder="students@nu.ac.th"></label>
+            <label>กลุ่มอาจารย์ที่ปรึกษา <input id="groupAdvisorsEmail" type="email" placeholder="advisors@nu.ac.th"></label>
+            <label>กลุ่มประกาศถึงทุกคน <input id="groupAllEmail" type="email" placeholder="all@nu.ac.th"></label>
+            <button class="primary-button" type="submit">บันทึกอีเมลกลุ่ม</button>
+          </form>
+          <hr>
+          <form id="groupNoticeForm" class="stack">
+            <h3>ส่งประกาศถึงกลุ่ม</h3>
+            <label>ผู้รับ <select id="groupNoticeTarget" required><option value="students">นักเรียน</option><option value="advisors">อาจารย์ที่ปรึกษา</option><option value="all">ทุกคน</option></select></label>
+            <label>หัวข้อ <input id="groupNoticeSubject" maxlength="120" required></label>
+            <label>ข้อความ <textarea id="groupNoticeMessage" maxlength="2000" required></textarea></label>
+            <label>วันและเวลานัดหมาย (ถ้ามี) <input id="groupNoticeAt" type="datetime-local"></label>
+            <button class="secondary-button" type="submit">ส่งประกาศไปยัง Google Group</button>
+          </form>
+          <p class="soft-note">การเพิ่มหรือลบสมาชิกและการตั้งสิทธิ์โพสต์ทำใน Google Groups โดยเจ้าของหรือผู้จัดการกลุ่ม การแจ้งผลตรวจเฉพาะโครงงานยังส่งรายบุคคลเพื่อรักษาสิทธิ์ของแต่ละคน</p>
+        </article>
+      </section>
       <section id="adminPanel" class="view-panel hidden">
         <article id="adminOverview" class="glass-card panel-card wide-card admin-overview"></article>
         <div class="two-column">

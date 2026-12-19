@@ -46,6 +46,11 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
       await page.waitForFunction(expected => document.querySelector('#workspaceTitle')?.textContent.includes(expected), name);
     }
     assert.equal(await page.locator('.agent-showcase').count(), 0);
+    await page.locator('[data-view="groups"]:visible').click();
+    await page.locator('#groupsPanel:not(.hidden)').waitFor();
+    await page.locator('#groupStudentsEmail').fill('students@nu.ac.th');
+    await page.locator('#groupConfigForm [type="submit"]').click();
+    assert.equal(await page.locator('#groupStudentsEmail').inputValue(), 'students@nu.ac.th');
     await openPanel();
     await panel.locator('[data-presenter-reset]').click();
     await page.waitForFunction(() => document.querySelector('#workspaceTitle')?.textContent.includes('ธันวา พิพัฒน์'));

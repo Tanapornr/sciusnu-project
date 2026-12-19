@@ -112,6 +112,8 @@ function route_(request) {
   if (action === 'submitWork') return submitWork_(user, payload);
   if (action === 'reviewSubmission') return reviewSubmission_(user, payload);
   if (action === 'sendReminder') return sendReminder_(user, payload);
+  if (action === 'updateGroupConfig') return updateGroupConfig_(user, payload);
+  if (action === 'sendGroupNotice') return sendGroupNotice_(user, payload);
   if (action === 'createUser') return createUser_(user, payload);
   if (action === 'createProject') return createProject_(user, payload);
   if (action === 'updateDeadline') return updateDeadline_(user, payload);
@@ -268,6 +270,7 @@ function dashboard_(user) {
     submissions: submissions,
     reviewQueue: reviewQueue,
     notificationSummary: notificationSummary_(readRows_(SHEETS.deadlineNotifications), projectIds),
+    groupConfig: user.role === 'admin' ? getGroupConfig_() : null,
     options: DATA_OPTIONS,
     stats: {
       projects: projects.length,
@@ -276,6 +279,58 @@ function dashboard_(user) {
       approved: submissions.filter(function (submission) { return submission.status === 'อนุมัติ'; }).length
     }
   };
+}
+
+function getGroupConfig_() {
+  var properties = PropertiesService.getScriptProperties();
+  return {
+    all: properties.getProperty('GROUP_ALL_EMAIL') || '',
+    students: properties.getProperty('GROUP_STUDENTS_EMAIL') || '',
+    advisors: properties.getProperty('GROUP_ADVISORS_EMAIL') || ''
+  };
+}
+
+function updateGroupConfig_(user, payload) {
+  requireAdmin_(user);
+  var properties = PropertiesService.getScriptProperties();
+  [['all', 'GROUP_ALL_EMAIL'], ['students', 'GROUP_STUDENTS_EMAIL'], ['advisors', 'GROUP_ADVISORS_EMAIL']].forEach(function (item) {
+    var email = String(payload[item[0]] || '').trim().toLowerCase();
+    if (email && !isEmail_(email)) throw new Error('อีเมล Google Group ไม่ถูกต้อง: ' + item[0]);
+    properties.setProperty(item[1], email);
+  });
+  audit_(user.userId, 'updateGroupConfig', JSON.stringify(getGroupConfig_()));
+  return getGroupConfig_();
+}
+
+function sendGroupNotice_(user, payload) {
+  requireAdmin_(user);
+  var target = String(payload.group || '');
+  if (['all', 'students', 'advisors'].indexOf(target) === -1) throw new Error('กรุณาเลือกกลุ่มผู้รับ');
+  var email = getGroupConfig_()[target];
+  if (!isEmail_(email)) throw new Error('ยังไม่ได้ตั้งค่าอีเมลของกลุ่มนี้');
+  var subject = String(payload.subject || '').trim().slice(0, 120);
+  var message = String(payload.message || '').trim().slice(0, 2000);
+  if (!subject || !message) throw new Error('กรุณากรอกหัวข้อและข้อความ');
+  var due = payload.dueDate ? new Date(payload.dueDate) : null;
+  if (due && (isNaN(due.getTime()) || due.getTime() <= Date.now())) throw new Error('วันและเวลานัดหมายต้องอยู่ในอนาคต');
+  if (MailApp.getRemainingDailyQuota() < 1) throw new Error('โควตาอีเมลวันนี้หมดแล้ว');
+  sendProjectEmail_(email, '[' + SETTINGS.appName + '] ' + subject, message, {
+    badge: 'ประกาศถึงกลุ่ม', title: subject, greeting: 'เรียน สมาชิก Google Group',
+    description: message, project: { projectId: 'SCiUS NU', title: 'ระบบติดตามโครงงาน' },
+    details: [['กลุ่มผู้รับ', target === 'all' ? 'ทุกคน' : target === 'students' ? 'นักเรียน' : 'อาจารย์ที่ปรึกษา']],
+    action: 'เปิดระบบติดตามโครงงาน'
+  });
+  var calendarCreated = false;
+  var calendarError = '';
+  if (due) {
+    try {
+      CalendarApp.getDefaultCalendar().createEvent(subject, due, new Date(due.getTime() + 30 * 60000),
+        { description: message, guests: email, sendInvites: true });
+      calendarCreated = true;
+    } catch (error) { calendarError = error.message || String(error); }
+  }
+  audit_(user.userId, 'sendGroupNotice', target + ' ' + email);
+  return { sent: true, group: target, email: email, calendarCreated: calendarCreated, calendarError: calendarError };
 }
 
 function notificationSummary_(rows, projectIds) {
@@ -727,7 +782,8 @@ function calendarInviteAttachment_(recipient, due, stageTitle, eventId) {
 
 function sendDemoCard_(payload) {
   var kind = String(payload.kind || '');
-  if (['submission', 'revision', 'approval', 'one_minute', 'deadline'].indexOf(kind) === -1) throw new Error('ประเภทการ์ดสาธิตไม่ถูกต้อง');
+  if (['submission', 'revision', 'approval'].indexOf(kind) !== -1) throw new Error('ปิดการส่งการ์ดอีเมลอัตโนมัติจากการกดส่งหรือตรวจงานในโหมดสาธิตแล้ว');
+  if (['one_minute', 'deadline'].indexOf(kind) === -1) throw new Error('ประเภทการ์ดสาธิตไม่ถูกต้อง');
   var recipient = 'tanapornr68@nu.ac.th';
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) throw new Error('กำลังส่งการ์ดสาธิต กรุณารอสักครู่');

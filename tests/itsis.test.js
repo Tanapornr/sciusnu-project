@@ -290,6 +290,11 @@ context.PropertiesService = { getScriptProperties: () => ({
   getProperties: () => Object.fromEntries(demoProperties)
 }) };
 context.LockService = { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) };
+assert.throws(() => context.updateGroupConfig_({ role: 'student' }, { students: 'students@nu.ac.th' }), /ผู้ดูแลระบบ/);
+assert.equal(context.updateGroupConfig_({ role: 'admin', userId: 'admin' }, { students: 'students@nu.ac.th' }).students, 'students@nu.ac.th');
+assert.equal(context.sendGroupNotice_({ role: 'admin', userId: 'admin' }, { group: 'students', subject: 'กำหนดส่ง', message: 'กรุณาตรวจวันกำหนดส่ง' }).email, 'students@nu.ac.th');
+assert.equal(oneMinuteMails.at(-1).to, 'students@nu.ac.th');
+assert.equal(context.sendGroupNotice_({ role: 'admin', userId: 'admin' }, { group: 'students', subject: 'นัดหมาย', message: 'พบกัน', dueDate: dueIn(7) }).calendarCreated, true);
 const originalUuid = context.Utilities.getUuid;
 const originalFindUser = context.findUser_;
 context.Utilities.getUuid = () => '12345678-1234-1234-1234-123456789012';
@@ -300,15 +305,11 @@ assert.equal(context.exchangeEmailLink_({ token: emailToken }).view, 'submit');
 assert.throws(() => context.exchangeEmailLink_({ token: emailToken }), /ถูกใช้แล้ว/);
 context.Utilities.getUuid = originalUuid;
 context.findUser_ = originalFindUser;
-const submissionCard = context.route_({ action: 'sendDemoCard', payload: { kind: 'submission' } });
-assert.equal(submissionCard.recipient, 'tanapornr68@nu.ac.th');
-assert.equal(oneMinuteMails.at(-1).to, 'tanapornr68@nu.ac.th');
-assert.throws(() => context.sendDemoCard_({ kind: 'submission' }), /10 วินาที/);
-context.sendDemoCard_({ kind: 'revision', note: '<script>alert(1)</script>' });
-assert.match(oneMinuteMails.at(-1).htmlBody, /&lt;script&gt;/);
-assert.doesNotMatch(oneMinuteMails.at(-1).htmlBody, /<script>/);
-context.sendDemoCard_({ kind: 'approval' });
-assert.match(oneMinuteMails.at(-1).htmlBody, /#166534/);
+const demoMailCount = oneMinuteMails.length;
+for (const kind of ['submission', 'revision', 'approval']) {
+  assert.throws(() => context.route_({ action: 'sendDemoCard', payload: { kind } }), /ปิดการส่งการ์ดอีเมลอัตโนมัติ/);
+}
+assert.equal(oneMinuteMails.length, demoMailCount, 'demo actions must not send surprise email');
 
 const writtenRows = [];
 context.appendRow_ = realAppendRow;

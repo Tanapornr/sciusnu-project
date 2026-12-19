@@ -323,6 +323,8 @@ function bindEvents() {
   elements.userForm.addEventListener('submit', handleCreateUser);
   elements.projectForm.addEventListener('submit', handleCreateProject);
   elements.deadlineForm?.addEventListener('submit', handleUpdateDeadline);
+  document.getElementById('groupConfigForm')?.addEventListener('submit', handleGroupConfig);
+  document.getElementById('groupNoticeForm')?.addEventListener('submit', handleGroupNotice);
   elements.installAutomationButton?.addEventListener('click', handleInstallDeadlineAutomation);
   elements.scanDeadlinesButton?.addEventListener('click', handleScanDeadlines);
   elements.runOneMinuteDemoButton?.addEventListener('click', handleRunOneMinuteDemo);
@@ -632,6 +634,46 @@ async function handleUpdateDeadline(event) {
   }
 }
 
+function renderGroupConfig(config) {
+  document.getElementById('groupStudentsEmail').value = config.students || '';
+  document.getElementById('groupAdvisorsEmail').value = config.advisors || '';
+  document.getElementById('groupAllEmail').value = config.all || '';
+}
+
+async function handleGroupConfig(event) {
+  event.preventDefault();
+  const button = event.target.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  try {
+    setBusy(button, true, 'กำลังบันทึก…');
+    const config = await api('updateGroupConfig', {
+      students: document.getElementById('groupStudentsEmail').value.trim(),
+      advisors: document.getElementById('groupAdvisorsEmail').value.trim(),
+      all: document.getElementById('groupAllEmail').value.trim()
+    });
+    state.dashboard.groupConfig = config;
+    toast('บันทึกอีเมล Google Groups แล้ว');
+  } catch (error) { toast(error.message, true); }
+  finally { setBusy(button, false, 'บันทึกอีเมลกลุ่ม'); }
+}
+
+async function handleGroupNotice(event) {
+  event.preventDefault();
+  const button = event.target.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  try {
+    setBusy(button, true, 'กำลังส่งประกาศ…');
+    const result = await api('sendGroupNotice', {
+      group: document.getElementById('groupNoticeTarget').value,
+      subject: document.getElementById('groupNoticeSubject').value.trim(),
+      message: document.getElementById('groupNoticeMessage').value.trim(),
+      dueDate: document.getElementById('groupNoticeAt').value ? new Date(document.getElementById('groupNoticeAt').value).toISOString() : ''
+    });
+    toast(isDemoMode() ? 'แสดงการส่งประกาศสาธิตแล้ว' : `ส่งประกาศถึง ${result.email} แล้ว${result.calendarCreated ? ' และสร้างกิจกรรม Calendar แล้ว' : ''}${result.calendarError ? ` · Calendar: ${result.calendarError}` : ''}`);
+  } catch (error) { toast(error.message, true); }
+  finally { setBusy(button, false, 'ส่งประกาศไปยัง Google Group'); }
+}
+
 async function handleInstallDeadlineAutomation() {
   try {
     const result = await api('installDeadlineAutomation', {});
@@ -721,7 +763,7 @@ function render() {
   } else {
     renderStats(data.stats || deriveStats(projects, submissions, queue), projects, submissions);
     renderNotificationSummary(data.notificationSummary, projects);
-    if (user.role === 'admin') renderAdminOverview(data);
+    if (user.role === 'admin') { renderAdminOverview(data); renderGroupConfig(data.groupConfig || {}); }
     renderProjects(projects);
     renderSubmissions(submissions, projects);
     renderAdvisorOverview(user, projects, visiblePending);
@@ -2204,11 +2246,11 @@ function applyRoleVisibility(role) {
   document.querySelector('[data-view="review"]').classList.toggle('hidden', !['advisor', 'co_advisor', 'school_advisor'].includes(role));
   document.querySelector('[data-view="status"]').classList.toggle('hidden', !isAdmin);
   document.querySelector('[data-view="admin"]').classList.toggle('hidden', !isAdmin);
-  for (const view of ['deadlines', 'projects', 'accounts']) {
+  for (const view of ['deadlines', 'projects', 'accounts', 'groups']) {
     document.querySelector(`[data-view="${view}"]`)?.classList.toggle('hidden', !isAdmin);
   }
 
-  if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (['admin', 'status', 'deadlines', 'projects', 'accounts'].includes(state.view) && !isAdmin)) {
+  if ((state.view === 'submit' && !isStudent) || (state.view === 'review' && !isReviewer) || (['admin', 'status', 'deadlines', 'projects', 'accounts', 'groups'].includes(state.view) && !isAdmin)) {
     switchView('overview');
   }
 }
@@ -2824,6 +2866,17 @@ async function demoApi(action, payload) {
   if (action === 'dashboard') {
     return demoDashboard(store, state.auth.user);
   }
+  if (action === 'updateGroupConfig') {
+    if (state.auth.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบเท่านั้น');
+    store.groupConfig = { all: payload.all || '', students: payload.students || '', advisors: payload.advisors || '' };
+    setDemoStore(store);
+    return store.groupConfig;
+  }
+  if (action === 'sendGroupNotice') {
+    if (state.auth.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบเท่านั้น');
+    if (!store.groupConfig?.[payload.group]) throw new Error('ยังไม่ได้ตั้งค่าอีเมลของกลุ่มนี้');
+    return { sent: true, email: store.groupConfig[payload.group] };
+  }
 
   if (action === 'changePassword') {
     const user = findDemoUser(store, state.auth.user.userId);
@@ -2898,7 +2951,7 @@ async function demoApi(action, payload) {
     const advisorEmail = findDemoUser(store, project.advisorId)?.email;
     if (advisorEmail) store.notifications.unshift({ projectId: project.projectId, processId: stageId, kind: 'review', sentAt: now, recipients: [advisorEmail] });
     setDemoStore(store);
-    return { ok: true, teammateEmailsSent: 0, ...await sendPresenterDemoCard('submission') };
+    return { ok: true, teammateEmailsSent: 0 };
   }
 
   if (action === 'reviewSubmission') {
@@ -2919,7 +2972,7 @@ async function demoApi(action, payload) {
     const resultEmails = [...splitValues(project.studentIds).map(id => findDemoUser(store, id)?.email), findDemoUser(store, project.coAdvisorId)?.email, findDemoUser(store, project.schoolAdvisorId)?.email].filter(Boolean);
     if (resultEmails.length) store.notifications.unshift({ projectId: project.projectId, processId: submissionStageId(submission), kind: 'review_result', resultStatus: payload.status, sentAt: submission.updatedAt, recipients: [...new Set(resultEmails)] });
     setDemoStore(store);
-    return { ok: true, ...await sendPresenterDemoCard(payload.status === 'อนุมัติ' ? 'approval' : 'revision', payload.note) };
+    return { ok: true };
   }
 
   if (action === 'sendReminder') {
@@ -3146,6 +3199,7 @@ function demoDashboard(store, user) {
     projects,
     submissions,
     reviewQueue,
+    groupConfig: user.role === 'admin' ? (store.groupConfig || {}) : null,
     notificationSummary: demoNotificationSummary(store.notifications || [], allowedIds),
     stats: deriveStats(projects, submissions, reviewQueue)
   };
