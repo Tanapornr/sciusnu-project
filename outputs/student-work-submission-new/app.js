@@ -131,7 +131,11 @@ function boot() {
 }
 
 function applyEmailCardScenario() {
-  const scenario = new URLSearchParams(window.location.search).get('scenario');
+  const params = new URLSearchParams(window.location.search);
+  const fallback = params.get('role') === 'advisor@example.com' && params.get('view') === 'review' ? 'submission'
+    : params.get('role') === '00000001' && params.get('view') === 'submit' ? 'revision'
+    : params.get('role') === '00000001' && params.get('view') === 'history' ? 'approval' : '';
+  const scenario = params.get('scenario') || fallback;
   if (!['submission', 'revision', 'approval'].includes(scenario)) return;
   const store = getDemoStore();
   const item = store.submissions.find(submission => submission.submissionId === 'DEMO-001');

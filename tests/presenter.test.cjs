@@ -99,6 +99,10 @@ const { chromium } = require('C:/Users/admin/.cache/codex-runtimes/codex-primary
     await page.goto(cardUrl.href);
     await page.locator('#historyPanel:not(.hidden)').waitFor();
     assert.match(await page.locator('#historyPanel').innerText(), /อนุมัติ/);
+    cardUrl.searchParams.delete('scenario');
+    await page.goto(cardUrl.href);
+    await page.locator('#historyPanel:not(.hidden)').waitFor();
+    assert.match(await page.locator('#historyPanel').innerText(), /อนุมัติ/, 'older approval email links must show the approved result');
     console.log('Presenter role switching, revision, resubmission, approval and reset passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
