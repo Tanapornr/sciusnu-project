@@ -268,12 +268,19 @@ context.Utilities.newBlob = (content, mime, name) => {
 };
 context.calendarInviteAttachment_('tanapornr68@nu.ac.th', new Date(oneMinuteResult.dueDate));
 context.Utilities.newBlob = originalNewBlob;
-assert.match(outlookCalendarFile, /METHOD:PUBLISH/);
+assert.match(outlookCalendarFile, /METHOD:REQUEST/);
 assert.match(outlookCalendarFile, /SUMMARY:กำหนดส่งรายงานความก้าวหน้า/);
 assert.match(outlookCalendarFile, /TRANSP:TRANSPARENT/);
-assert.doesNotMatch(outlookCalendarFile, /ATTENDEE|ORGANIZER|RSVP|meet\.google/);
+assert.match(outlookCalendarFile, /ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=FALSE:MAILTO:tanapornr68@nu\.ac\.th/);
+assert.doesNotMatch(outlookCalendarFile, /meet\.google|Microsoft Teams/);
 assert.ok(new Date(oneMinuteResult.dueDate).getTime() - Date.now() <= 60000);
 assert.ok(auditEvents.some(event => event.action === 'runOneMinuteDemo'));
+assert.throws(() => context.runSelectedDeadlineDemo_({ processId: 'proposal', dueDate: new Date(Date.now() - 1000).toISOString() }), /อนาคต/);
+const selectedDeadline = context.runSelectedDeadlineDemo_({ processId: 'proposal', dueDate: dueIn(7) });
+assert.equal(selectedDeadline.emailSent, true);
+assert.equal(selectedDeadline.calendarCreated, true);
+assert.match(oneMinuteEvents.at(-1).title, /กำหนดส่งโครงร่างโครงงาน/);
+assert.match(oneMinuteMails.at(-1).subject, /กำหนดส่งโครงร่างโครงงาน/);
 const demoProperties = new Map();
 context.PropertiesService = { getScriptProperties: () => ({
   getProperty: key => demoProperties.get(key) || '',

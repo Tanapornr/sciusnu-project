@@ -567,13 +567,15 @@ async function handleUpdateDeadline(event) {
       processId: elements.deadlineStage.value,
       dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
-    const message = `บันทึกกำหนดส่ง ${result.updated || 0}/${result.total || 0} โครงงาน · Calendar ${result.calendarCreated || 0} รายการ · อีเมลนักเรียนที่เชิญได้ ${result.calendarInvitees || 0} คน`;
+    const message = isDemoMode() && PRESENTER_MODE
+      ? `บันทึกกำหนดส่งสาธิต ${result.updated || 0}/${result.total || 0} โครงงาน · ส่งการ์ดอีเมลถึง tanapornr68@nu.ac.th ${result.demoEmailSent ? 'สำเร็จ' : 'ไม่สำเร็จ'} · Google Calendar ${result.calendarCreated ? 'สร้างแล้ว' : 'ยังไม่สำเร็จ'}${result.demoEmailError ? ` · ${result.demoEmailError}` : ''}`
+      : `บันทึกกำหนดส่ง ${result.updated || 0}/${result.total || 0} โครงงาน · Calendar ${result.calendarCreated || 0} รายการ · อีเมลนักเรียนที่เชิญได้ ${result.calendarInvitees || 0} คน`;
     const resultBox = document.getElementById('bulkDeadlineResult');
     if (resultBox) {
       resultBox.textContent = result.failures?.length ? `${message} · มีปัญหา ${result.failures.length} โครงงาน: ${result.failures.map(item => item.projectId).join(', ')}` : message;
       resultBox.classList.remove('hidden');
     }
-    toast(message, !!result.failures?.length);
+    toast(message, !!result.failures?.length || !!result.demoEmailError);
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
@@ -2207,13 +2209,13 @@ async function api(action, payload = {}) {
   return data.data || {};
 }
 
-async function sendPresenterDemoCard(kind, note = '') {
+async function sendPresenterDemoCard(kind, note = '', extra = {}) {
   if (!PRESENTER_MODE || !CONFIG.APPS_SCRIPT_URL) return {};
   try {
     const response = await fetch(CONFIG.APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'sendDemoCard', payload: { kind, note } })
+      body: JSON.stringify({ action: 'sendDemoCard', payload: { kind, note, ...extra } })
     });
     const result = await response.json();
     if (!result.ok) throw new Error(result.message || 'ส่งอีเมลไม่สำเร็จ');
@@ -2894,7 +2896,10 @@ async function demoApi(action, payload) {
       if (payload.processId === 'final_report') project.dueDate = payload.dueDate;
     });
     setDemoStore(store);
-    return { total: store.projects.length, updated: store.projects.length, calendarCreated: 0, calendarInvitees: 0, failures: [] };
+    const live = await sendPresenterDemoCard('deadline', '', { processId: payload.processId, dueDate: payload.dueDate });
+    return { total: store.projects.length, updated: store.projects.length,
+      calendarCreated: live.calendarCreated ? 1 : 0, calendarInvitees: live.calendarInviteSent ? 1 : 0,
+      demoEmailSent: !!live.emailSent, demoEmailError: live.demoEmailError || live.errors?.join(' · ') || '', failures: [] };
   }
 
   if (action === 'installDeadlineAutomation') {

@@ -664,14 +664,60 @@ function runOneMinuteDemo_(user) {
   return result;
 }
 
-function calendarInviteAttachment_(recipient, due) {
+function runSelectedDeadlineDemo_(payload) {
+  var processId = String(payload.processId || '').trim();
+  var due = new Date(payload.dueDate);
+  if (REQUIRED_STAGE_IDS.indexOf(processId) === -1 || isNaN(due.getTime())) throw new Error('กรุณาเลือกรายการงานและวันเวลาที่ถูกต้อง');
+  if (due.getTime() <= Date.now()) throw new Error('กำหนดส่งสาธิตต้องอยู่ในอนาคต');
+  var recipient = 'tanapornr68@nu.ac.th';
+  var stageTitle = { progress_1: 'รายงานความก้าวหน้า', proposal: 'โครงร่างโครงงาน', final_report: 'รายงานฉบับสมบูรณ์' }[processId];
+  var eventTitle = 'กำหนดส่ง' + stageTitle + ' (สาธิต)';
+  var description = 'ส่ง' + stageTitle + ' ในระบบ ProjectFlow ก่อนเวลาที่กำหนด\nกิจกรรมนี้ใช้สาธิตและไม่เปลี่ยนกำหนดส่งของโครงงานจริง';
+  var result = { recipient: recipient, processId: processId, dueDate: due.toISOString(), emailSent: false, calendarCreated: false, calendarInviteSent: false, calendarAttachmentSent: false, errors: [] };
+  var event;
+  try {
+    var calendar = CalendarApp.getDefaultCalendar();
+    if (!calendar) throw new Error('ไม่พบ Google Calendar ของบัญชีที่ติดตั้งระบบ');
+    event = calendar.createEvent(eventTitle, due, new Date(due.getTime() + 15 * 60000),
+      { description: description, guests: recipient, sendInvites: true });
+    result.calendarCreated = !!event;
+    result.calendarInviteSent = !!event;
+    result.calendarEventId = event.getId();
+  } catch (error) {
+    result.errors.push('Google Calendar: ' + (error.message || String(error)));
+  }
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('โควตาอีเมลวันนี้หมดแล้ว');
+    var card = { badge: 'กำหนดส่งงาน', title: 'กำหนดส่ง' + stageTitle,
+      greeting: 'เรียน ผู้เข้าร่วมสาธิต',
+      description: 'ระบบบันทึกกำหนดส่งแล้ว กรุณาส่งงานก่อนเวลาที่กำหนด',
+      project: { projectId: 'DEMO', title: 'การสาธิตระบบติดตามโครงงาน' },
+      details: [['งานที่ต้องส่ง', stageTitle], ['กำหนดส่ง', formatThaiDateTime_(due)]],
+      action: 'เปิดระบบติดตามโครงงาน',
+      attachments: [calendarInviteAttachment_(recipient, due, stageTitle, event ? event.getId() : '')] };
+    sendProjectEmail_(recipient, '[ProjectFlow] กำหนดส่ง' + stageTitle + ' — ' + formatThaiDateTime_(due), description, card);
+    result.emailSent = true;
+    result.calendarAttachmentSent = true;
+  } catch (error) {
+    result.errors.push('อีเมล: ' + (error.message || String(error)));
+  }
+  audit_('demo_presenter', 'runSelectedDeadlineDemo', processId + ' ' + due.toISOString() + ' email=' + result.emailSent + ' calendar=' + result.calendarCreated);
+  return result;
+}
+
+function calendarInviteAttachment_(recipient, due, stageTitle, eventId) {
   function stamp(value) { return Utilities.formatDate(value, 'UTC', "yyyyMMdd'T'HHmmss'Z'"); }
+  var title = String(stageTitle || 'รายงานความก้าวหน้า');
+  var uid = String(eventId || 'projectflow-demo-' + due.getTime() + '@sciusnu.nu.ac.th');
+  var organizer = Session.getEffectiveUser().getEmail() || 'sciusnu@nu.ac.th';
   var content = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ProjectFlow//SCiUS NU//TH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    'BEGIN:VEVENT', 'UID:projectflow-demo-' + due.getTime() + '@sciusnu.nu.ac.th',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ProjectFlow//SCiUS NU//TH', 'CALSCALE:GREGORIAN', 'METHOD:REQUEST',
+    'BEGIN:VEVENT', 'UID:' + uid,
     'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(due), 'DTEND:' + stamp(new Date(due.getTime() + 15 * 60000)),
-    'SUMMARY:กำหนดส่งรายงานความก้าวหน้า (สาธิต)',
-    'DESCRIPTION:กรุณาส่งรายงานความก้าวหน้าในระบบ ProjectFlow ก่อนเวลาที่กำหนด',
+    'SUMMARY:กำหนดส่ง' + title + ' (สาธิต)',
+    'DESCRIPTION:กรุณาส่ง' + title + 'ในระบบ ProjectFlow ก่อนเวลาที่กำหนด',
+    'ORGANIZER:MAILTO:' + organizer,
+    'ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=FALSE:MAILTO:' + recipient,
     'TRANSP:TRANSPARENT', 'X-MICROSOFT-CDO-BUSYSTATUS:FREE',
     'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR'
   ].join('\r\n') + '\r\n';
@@ -680,7 +726,7 @@ function calendarInviteAttachment_(recipient, due) {
 
 function sendDemoCard_(payload) {
   var kind = String(payload.kind || '');
-  if (['submission', 'revision', 'approval', 'one_minute'].indexOf(kind) === -1) throw new Error('ประเภทการ์ดสาธิตไม่ถูกต้อง');
+  if (['submission', 'revision', 'approval', 'one_minute', 'deadline'].indexOf(kind) === -1) throw new Error('ประเภทการ์ดสาธิตไม่ถูกต้อง');
   var recipient = 'tanapornr68@nu.ac.th';
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) throw new Error('กำลังส่งการ์ดสาธิต กรุณารอสักครู่');
@@ -693,7 +739,10 @@ function sendDemoCard_(payload) {
     if (count >= 25) throw new Error('ส่งการ์ดสาธิตครบ 25 ครั้งสำหรับวันนี้แล้ว');
     if (Date.now() - Number(properties.getProperty(lastKey) || 0) < 10000) throw new Error('เพิ่งส่งการ์ดชนิดนี้ กรุณารอ 10 วินาที');
     var result;
-    if (kind === 'one_minute') {
+    if (kind === 'deadline') {
+      result = runSelectedDeadlineDemo_(payload);
+      if (!result.emailSent && !result.calendarCreated) throw new Error(result.errors.join(' · ') || 'สาธิตไม่สำเร็จ');
+    } else if (kind === 'one_minute') {
       result = runOneMinuteDemo_({ role: 'admin', userId: 'demo_presenter' });
       if (!result.emailSent && !result.calendarCreated) throw new Error(result.errors.join(' · ') || 'สาธิตไม่สำเร็จ');
     } else {
