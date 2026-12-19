@@ -631,10 +631,10 @@ function runOneMinuteDemo_(user) {
     calendar = CalendarApp.getDefaultCalendar();
     if (!calendar) throw new Error('ไม่พบ Google Calendar ของบัญชีที่ติดตั้งระบบ');
     var event = calendar.createEvent(
-      '[ProjectFlow] สาธิตกำหนดส่งใน 1 นาที',
+      'กำหนดส่งรายงานความก้าวหน้า — สาธิตใน 1 นาที',
       due,
       new Date(due.getTime() + 15 * 60000),
-      { description: 'กิจกรรมสาธิตการแจ้งเตือนกำหนดส่งงานโครงงาน ไม่มีการเปลี่ยนกำหนดส่งจริง', guests: recipient, sendInvites: true }
+      { description: 'กำหนดส่งรายงานความก้าวหน้าโครงงาน (สาธิต)\nกรุณาส่งไฟล์รายงานในระบบ ProjectFlow ก่อนเวลาที่กำหนด\nไม่มีการเปลี่ยนกำหนดส่งจริงของโครงงาน', guests: recipient, sendInvites: true }
     );
     result.calendarCreated = !!event;
     result.calendarInviteSent = !!event;
@@ -666,17 +666,16 @@ function runOneMinuteDemo_(user) {
 
 function calendarInviteAttachment_(recipient, due) {
   function stamp(value) { return Utilities.formatDate(value, 'UTC', "yyyyMMdd'T'HHmmss'Z'"); }
-  var organizer = 'sciusnu@nu.ac.th';
   var content = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ProjectFlow//SCiUS NU//TH', 'CALSCALE:GREGORIAN', 'METHOD:REQUEST',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ProjectFlow//SCiUS NU//TH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT', 'UID:projectflow-demo-' + due.getTime() + '@sciusnu.nu.ac.th',
     'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(due), 'DTEND:' + stamp(new Date(due.getTime() + 15 * 60000)),
-    'SUMMARY:ProjectFlow - สาธิตกำหนดส่งใน 1 นาที',
-    'DESCRIPTION:กิจกรรมสาธิตการแจ้งเตือนกำหนดส่งงานโครงงาน',
-    'ORGANIZER:MAILTO:' + organizer, 'ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:MAILTO:' + recipient,
+    'SUMMARY:กำหนดส่งรายงานความก้าวหน้า (สาธิต)',
+    'DESCRIPTION:กรุณาส่งรายงานความก้าวหน้าในระบบ ProjectFlow ก่อนเวลาที่กำหนด',
+    'TRANSP:TRANSPARENT', 'X-MICROSOFT-CDO-BUSYSTATUS:FREE',
     'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR'
   ].join('\r\n') + '\r\n';
-  return Utilities.newBlob(content, 'text/calendar', 'ProjectFlow-demo.ics');
+  return Utilities.newBlob(content, 'text/calendar', 'ProjectFlow-deadline.ics');
 }
 
 function sendDemoCard_(payload) {
@@ -1541,14 +1540,15 @@ function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) 
     try { event = CalendarApp.getEventById(existingEventId); } catch (error) { event = null; }
   }
   var stage = progressStepById_(processId);
-  var title = '[' + SETTINGS.appName + '] ' + (stage.title || processId) + ' — ' + (project.projectId || '');
+  var title = 'กำหนดส่ง' + (stage.title || processId) + ' — ' + (project.projectId || '');
+  var description = 'ส่ง' + (stage.title || processId) + ' ของโครงงาน ' + (project.title || project.projectId || '') + ' ในระบบ ProjectFlow ก่อนเวลาที่กำหนด';
   var start = new Date(due.getTime() - 30 * 60000);
   var end = new Date(due.getTime());
   var recipients = studentCalendarRecipients_(project, readRows_(SHEETS.users));
   if (event) {
     event.setTitle(title);
     event.setTime(start, end);
-    event.setDescription(project.title || project.projectId || '');
+    event.setDescription(description);
     var currentGuests = event.getGuestList().map(function (guest) { return String(guest.getEmail()).toLowerCase(); });
     var targetGuests = recipients.map(function (recipient) { return String(recipient.email).toLowerCase(); });
     currentGuests.forEach(function (email) {
@@ -1559,7 +1559,7 @@ function upsertDeadlineCalendarEvent_(project, processId, due, existingEventId) 
     });
     return event.getId();
   }
-  var options = { description: project.title || project.projectId || '' };
+  var options = { description: description };
   if (recipients.length) {
     options.guests = recipients.map(function (item) { return item.email; }).join(',');
     options.sendInvites = true;
