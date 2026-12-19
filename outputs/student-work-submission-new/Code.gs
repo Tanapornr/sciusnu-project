@@ -1475,6 +1475,7 @@ function sendStudentReminder_(project, submission) {
 }
 
 function runDeadlineNotifications() {
+  cleanupExpiredEmailLinks_();
   ensureSheets_();
   var now = new Date();
   var users = readRows_(SHEETS.users);
@@ -2088,6 +2089,17 @@ function emailAccessLink_(user, view) {
     exp: Date.now() + 60 * 60 * 1000
   }));
   return String(SETTINGS.webUrl).replace(/\/$/, '') + '/#emailLink=' + encodeURIComponent(secret);
+}
+
+function cleanupExpiredEmailLinks_() {
+  var properties = PropertiesService.getScriptProperties();
+  var entries = properties.getProperties();
+  Object.keys(entries).forEach(function (key) {
+    if (key.indexOf('EMAIL_LINK_') !== 0) return;
+    try {
+      if (Date.now() > Number(JSON.parse(entries[key]).exp || 0)) properties.deleteProperty(key);
+    } catch (error) { properties.deleteProperty(key); }
+  });
 }
 
 function exchangeEmailLink_(payload) {

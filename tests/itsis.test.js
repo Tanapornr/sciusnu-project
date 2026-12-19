@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const code = fs.readFileSync(path.join(__dirname, '../outputs/student-work-submission-new/Code.gs'), 'utf8');
 const context = {
-  PropertiesService: { getScriptProperties: () => ({ getProperty: () => '', setProperty: () => {}, deleteProperty: () => {} }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: () => '', setProperty: () => {}, deleteProperty: () => {}, getProperties: () => ({}) }) },
   Utilities: {
     Charset: { UTF_8: 'UTF-8' },
     getUuid: () => 'test-id',
@@ -285,7 +285,8 @@ const demoProperties = new Map();
 context.PropertiesService = { getScriptProperties: () => ({
   getProperty: key => demoProperties.get(key) || '',
   setProperty: (key, value) => demoProperties.set(key, value),
-  deleteProperty: key => demoProperties.delete(key)
+  deleteProperty: key => demoProperties.delete(key),
+  getProperties: () => Object.fromEntries(demoProperties)
 }) };
 context.LockService = { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) };
 const originalUuid = context.Utilities.getUuid;
