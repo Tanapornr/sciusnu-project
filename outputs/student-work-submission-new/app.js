@@ -590,7 +590,7 @@ async function handleUpdateDeadline(event) {
       dueDate: new Date(elements.deadlineAt.value).toISOString()
     });
     const message = isDemoMode() && PRESENTER_MODE
-      ? `บันทึกกำหนดส่งสาธิต ${result.updated || 0}/${result.total || 0} โครงงาน · ส่งการ์ดอีเมลถึง tanapornr68@nu.ac.th ${result.demoEmailSent ? 'สำเร็จ' : 'ไม่สำเร็จ'} · Google Calendar ${result.calendarCreated ? 'สร้างแล้ว' : 'ยังไม่สำเร็จ'}${result.demoEmailError ? ` · ${result.demoEmailError}` : ''}`
+      ? `บันทึกกำหนดส่งสาธิต ${result.updated || 0}/${result.total || 0} โครงงาน · เวลาสาธิต ${new Date(result.dueDate).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' })} · ส่งการ์ดอีเมลถึง tanapornr68@nu.ac.th ${result.demoEmailSent ? 'สำเร็จ' : 'ไม่สำเร็จ'} · Google Calendar ${result.calendarCreated ? 'สร้างแล้ว' : 'ยังไม่สำเร็จ'}${result.demoEmailError ? ` · ${result.demoEmailError}` : ''}`
       : `บันทึกกำหนดส่ง ${result.updated || 0}/${result.total || 0} โครงงาน · Calendar ${result.calendarCreated || 0} รายการ · อีเมลนักเรียนที่เชิญได้ ${result.calendarInvitees || 0} คน`;
     const resultBox = document.getElementById('bulkDeadlineResult');
     if (resultBox) {
@@ -2913,13 +2913,16 @@ async function demoApi(action, payload) {
   if (action === 'updateAllDeadlines') {
     if (state.auth.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบเท่านั้น');
     if (!['progress_1', 'proposal', 'final_report'].includes(payload.processId) || !payload.dueDate || Number.isNaN(new Date(payload.dueDate).getTime())) throw new Error('กรุณาเลือกระยะงานและวันเวลาที่ถูกต้อง');
+    const live = await sendPresenterDemoCard('deadline', '', { processId: payload.processId, dueDate: payload.dueDate });
+    if (PRESENTER_MODE && !live.emailSent && !live.calendarCreated) throw new Error(live.demoEmailError || 'ส่งอีเมลและสร้างกิจกรรมสาธิตไม่สำเร็จ');
+    const savedDueDate = live.dueDate || payload.dueDate;
     store.projects.forEach(project => {
-      project.deadlines = { ...(project.deadlines || {}), [payload.processId]: payload.dueDate };
-      if (payload.processId === 'final_report') project.dueDate = payload.dueDate;
+      project.deadlines = { ...(project.deadlines || {}), [payload.processId]: savedDueDate };
+      if (payload.processId === 'final_report') project.dueDate = savedDueDate;
     });
     setDemoStore(store);
-    const live = await sendPresenterDemoCard('deadline', '', { processId: payload.processId, dueDate: payload.dueDate });
     return { total: store.projects.length, updated: store.projects.length,
+      dueDate: savedDueDate,
       calendarCreated: live.calendarCreated ? 1 : 0, calendarInvitees: live.calendarInviteSent ? 1 : 0,
       demoEmailSent: !!live.emailSent, demoEmailError: live.demoEmailError || live.errors?.join(' · ') || '', failures: [] };
   }

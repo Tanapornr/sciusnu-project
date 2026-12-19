@@ -275,7 +275,8 @@ assert.match(outlookCalendarFile, /ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=FALSE:MAIL
 assert.doesNotMatch(outlookCalendarFile, /meet\.google|Microsoft Teams/);
 assert.ok(new Date(oneMinuteResult.dueDate).getTime() - Date.now() <= 60000);
 assert.ok(auditEvents.some(event => event.action === 'runOneMinuteDemo'));
-assert.throws(() => context.runSelectedDeadlineDemo_({ processId: 'proposal', dueDate: new Date(Date.now() - 1000).toISOString() }), /อนาคต/);
+const staleDeadline = context.runSelectedDeadlineDemo_({ processId: 'proposal', dueDate: new Date(Date.now() - 1000).toISOString() });
+assert.ok(new Date(staleDeadline.dueDate).getTime() > Date.now(), 'stale demo deadline must move to the next minute');
 const selectedDeadline = context.runSelectedDeadlineDemo_({ processId: 'proposal', dueDate: dueIn(7) });
 assert.equal(selectedDeadline.emailSent, true);
 assert.equal(selectedDeadline.calendarCreated, true);

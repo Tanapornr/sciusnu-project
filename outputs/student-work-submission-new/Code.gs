@@ -669,7 +669,7 @@ function runSelectedDeadlineDemo_(payload) {
   var processId = String(payload.processId || '').trim();
   var due = new Date(payload.dueDate);
   if (REQUIRED_STAGE_IDS.indexOf(processId) === -1 || isNaN(due.getTime())) throw new Error('กรุณาเลือกรายการงานและวันเวลาที่ถูกต้อง');
-  if (due.getTime() <= Date.now()) throw new Error('กำหนดส่งสาธิตต้องอยู่ในอนาคต');
+  if (due.getTime() <= Date.now()) due = new Date(Date.now() + 60000);
   var recipient = 'tanapornr68@nu.ac.th';
   var stageTitle = { progress_1: 'รายงานความก้าวหน้า', proposal: 'โครงร่างโครงงาน', final_report: 'รายงานฉบับสมบูรณ์' }[processId];
   var eventTitle = 'กำหนดส่ง' + stageTitle + ' (สาธิต)';
