@@ -4661,3 +4661,14 @@ body, button, input, select, textarea, table {
 @media (max-width: 760px) { .admin-metrics, .agent-steps { grid-template-columns: 1fr; } .student-calendar-item { grid-template-columns: 52px minmax(0,1fr); } .calendar-save-link { grid-column: 2; } }
 .settings-password p { margin: .2rem 0 0; color: #666; }
 @media (max-width: 680px) { .settings-form { grid-template-columns: 1fr; } .settings-password { align-items: start; flex-direction: column; } }
+.demo-minute-box {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #f0c7ae;
+  border-radius: 18px;
+  background: #fff8f3;
+}
+.demo-minute-box h3 { margin: 0 0 8px; color: #9d3b10; }
+.demo-minute-box p { line-height: 1.6; }
+.demo-minute-box button { width: 100%; }
+#oneMinuteDemoResult { overflow-wrap: anywhere; }

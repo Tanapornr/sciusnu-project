@@ -100,6 +100,7 @@ function route_(request) {
   var payload = request.payload || {};
 
   if (action === 'login') return login_(payload);
+  if (action === 'sendDemoCard') return sendDemoCard_(payload);
 
   var user = requireUser_(request.token);
   if (action === 'logout') return logout_(user);
@@ -115,6 +116,7 @@ function route_(request) {
   if (action === 'updateDeadline') return updateDeadline_(user, payload);
   if (action === 'updateAllDeadlines') return updateAllDeadlines_(user, payload);
   if (action === 'installDeadlineAutomation') return installDeadlineAutomation_(user);
+  if (action === 'runOneMinuteDemo') return runOneMinuteDemo_(user);
   if (action === 'scanDeadlinesNow') {
     requireAdmin_(user);
     return runDeadlineNotifications();
@@ -613,6 +615,114 @@ function installDeadlineAutomation_(user) {
   return { installed: true, schedule: 'ทุกวันประมาณ 08:00 น.' };
 }
 
+function runOneMinuteDemo_(user) {
+  requireAdmin_(user);
+  var recipient = 'tanapornr68@nu.ac.th';
+  var due = new Date(Date.now() + 60000);
+  var result = { recipient: recipient, dueDate: due.toISOString(), emailSent: false, calendarCreated: false, calendarInviteSent: false, calendarAttachmentSent: false, errors: [] };
+  var calendar;
+  try {
+    calendar = CalendarApp.getDefaultCalendar();
+    if (!calendar) throw new Error('ไม่พบ Google Calendar ของบัญชีที่ติดตั้งระบบ');
+    var event = calendar.createEvent(
+      '[ProjectFlow] สาธิตกำหนดส่งใน 1 นาที',
+      due,
+      new Date(due.getTime() + 15 * 60000),
+      { description: 'กิจกรรมสาธิตการแจ้งเตือนกำหนดส่งงานโครงงาน ไม่มีการเปลี่ยนกำหนดส่งจริง', guests: recipient, sendInvites: true }
+    );
+    result.calendarCreated = !!event;
+    result.calendarInviteSent = !!event;
+    result.calendarEventId = event.getId();
+  } catch (error) {
+    result.errors.push('Calendar: ' + (error.message || String(error)));
+  }
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('โควตาอีเมลวันนี้หมดแล้ว');
+    sendProjectEmail_(
+      recipient,
+      '[ProjectFlow] สาธิตแจ้งเตือนกำหนดส่งใน 1 นาที',
+      'กำหนดส่งตัวอย่าง: ' + formatThaiDateTime_(due) + '\nอีเมลนี้ใช้สาธิตระบบ ไม่มีการเปลี่ยนกำหนดส่งจริง',
+      { badge: 'สาธิต 1 นาที', title: 'ใกล้ถึงกำหนดส่งงาน', greeting: 'เรียน ผู้เข้าร่วมสาธิต',
+        description: 'ระบบส่งข้อความสาธิตเพื่อแสดงการแจ้งเตือนกำหนดส่งภายใน 1 นาที',
+        project: { projectId: 'DEMO', title: 'ตัวอย่างการแจ้งเตือนโครงงาน' },
+        details: [['งานที่ต้องส่ง', 'รายงานความก้าวหน้า'], ['กำหนดส่ง', formatThaiDateTime_(due)]],
+        action: 'เปิดระบบติดตามโครงงาน',
+        attachments: [calendarInviteAttachment_(recipient, due)] }
+    );
+    result.emailSent = true;
+    result.calendarAttachmentSent = true;
+  } catch (error) {
+    result.errors.push('อีเมล: ' + (error.message || String(error)));
+  }
+  audit_(user.userId, 'runOneMinuteDemo', recipient + ' ' + due.toISOString() + ' email=' + result.emailSent + ' calendar=' + result.calendarCreated);
+  return result;
+}
+
+function calendarInviteAttachment_(recipient, due) {
+  function stamp(value) { return Utilities.formatDate(value, 'UTC', "yyyyMMdd'T'HHmmss'Z'"); }
+  var organizer = 'sciusnu@nu.ac.th';
+  var content = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ProjectFlow//SCiUS NU//TH', 'CALSCALE:GREGORIAN', 'METHOD:REQUEST',
+    'BEGIN:VEVENT', 'UID:projectflow-demo-' + due.getTime() + '@sciusnu.nu.ac.th',
+    'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(due), 'DTEND:' + stamp(new Date(due.getTime() + 15 * 60000)),
+    'SUMMARY:ProjectFlow - สาธิตกำหนดส่งใน 1 นาที',
+    'DESCRIPTION:กิจกรรมสาธิตการแจ้งเตือนกำหนดส่งงานโครงงาน',
+    'ORGANIZER:MAILTO:' + organizer, 'ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:MAILTO:' + recipient,
+    'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR'
+  ].join('\r\n') + '\r\n';
+  return Utilities.newBlob(content, 'text/calendar', 'ProjectFlow-demo.ics');
+}
+
+function sendDemoCard_(payload) {
+  var kind = String(payload.kind || '');
+  if (['submission', 'revision', 'approval', 'one_minute'].indexOf(kind) === -1) throw new Error('ประเภทการ์ดสาธิตไม่ถูกต้อง');
+  var recipient = 'tanapornr68@nu.ac.th';
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) throw new Error('กำลังส่งการ์ดสาธิต กรุณารอสักครู่');
+  try {
+    var properties = PropertiesService.getScriptProperties();
+    var day = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMdd');
+    var countKey = 'DEMO_EMAIL_COUNT_' + day;
+    var lastKey = 'DEMO_EMAIL_LAST_' + kind;
+    var count = Number(properties.getProperty(countKey) || 0);
+    if (count >= 25) throw new Error('ส่งการ์ดสาธิตครบ 25 ครั้งสำหรับวันนี้แล้ว');
+    if (Date.now() - Number(properties.getProperty(lastKey) || 0) < 10000) throw new Error('เพิ่งส่งการ์ดชนิดนี้ กรุณารอ 10 วินาที');
+    var result;
+    if (kind === 'one_minute') {
+      result = runOneMinuteDemo_({ role: 'admin', userId: 'demo_presenter' });
+      if (!result.emailSent && !result.calendarCreated) throw new Error(result.errors.join(' · ') || 'สาธิตไม่สำเร็จ');
+    } else {
+      if (MailApp.getRemainingDailyQuota() < 1) throw new Error('โควตาอีเมลวันนี้หมดแล้ว');
+      var project = { projectId: 'PF-001', title: 'ระบบแจ้งเตือนคุณภาพน้ำด้วย IoT' };
+      var note = String(payload.note || '').trim().slice(0, 500);
+      var cards = {
+        submission: { badge: 'ส่งงานแล้ว', title: 'นักเรียนส่งงานใหม่', greeting: 'เรียน ดร. กานต์ธิดา สุขสกุล',
+          description: 'ธันวา พิพัฒน์ ส่งรายงานความก้าวหน้าแล้ว กรุณาเปิดไฟล์และบันทึกผลการตรวจ',
+          details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผู้ส่ง', 'ธันวา พิพัฒน์']], action: 'เปิดงานที่รอตรวจ' },
+        revision: { tone: 'revision', badge: 'ส่งกลับให้แก้ไข', title: 'อาจารย์ส่งงานกลับให้แก้ไข',
+          greeting: 'เรียน ธันวา พิพัฒน์ และ พิมพ์ชนก ศิริวัฒน์',
+          description: 'ดร. กานต์ธิดา สุขสกุล ตรวจงานแล้วและขอให้แก้ไขก่อนส่งใหม่',
+          details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผลการตรวจ', 'ส่งกลับให้แก้ไข']],
+          callout: note || 'กรุณาปรับปรุงรายงานตามข้อเสนอแนะของอาจารย์', action: 'ดูคำแนะนำและส่งฉบับแก้ไข' },
+        approval: { tone: 'approved', badge: 'อนุมัติแล้ว', title: 'งานผ่านการอนุมัติ',
+          greeting: 'เรียน ธันวา พิพัฒน์ และ พิมพ์ชนก ศิริวัฒน์',
+          description: 'ดร. กานต์ธิดา สุขสกุล อนุมัติรายงานความก้าวหน้าแล้ว',
+          details: [['งานที่ส่ง', 'รายงานความก้าวหน้า'], ['ผลการตรวจ', 'อนุมัติแล้ว']], action: 'ดูผลการตรวจ' }
+      };
+      var card = cards[kind];
+      card.project = project;
+      sendProjectEmail_(recipient, '[ProjectFlow] การ์ดสาธิต — ' + card.title, card.description + (note ? '\n' + note : ''), card);
+      result = { recipient: recipient, emailSent: true, kind: kind };
+      audit_('demo_presenter', 'sendDemoCard', kind + ' ' + recipient);
+    }
+    properties.setProperty(countKey, String(count + 1));
+    properties.setProperty(lastKey, String(Date.now()));
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function generateStudentAccounts_(user) {
   requireAdmin_(user);
   var projects = readRows_(SHEETS.projects);
@@ -1098,7 +1208,9 @@ function sendProjectEmail_(to, subject, body, card) {
     (card.callout ? '<div style="margin:0 0 20px;padding:14px 16px;border-left:4px solid ' + tone.button + ';border-radius:8px;background:' + tone.pale + ';text-align:left"><strong style="display:block;margin-bottom:6px;color:' + tone.ink + ';font-size:13px">ข้อเสนอแนะจากอาจารย์</strong><span style="color:#364152;font-size:14px;line-height:1.7">' + esc(card.callout) + '</span></div>' : '') +
     '<a href="' + esc(url) + '" style="display:block;padding:13px 18px;border-radius:10px;background:' + tone.button + ';color:#fff;font-size:14px;font-weight:700;text-decoration:none">' + esc(card.action || 'เปิดระบบ') + '</a>' +
     '<p style="margin:17px 0 0;font-size:11px;line-height:1.5;color:#9299a5">หากปุ่มเปิดไม่ได้ กรุณาเข้าเว็บไซต์ ' + esc(url) + '<br>อีเมลนี้ส่งโดยระบบอัตโนมัติ</p></div></div></body></html>';
-  MailApp.sendEmail({ to: to, subject: subject, body: body, htmlBody: html });
+  var message = { to: to, subject: subject, body: body, htmlBody: html };
+  if (card.attachments && card.attachments.length) message.attachments = card.attachments;
+  MailApp.sendEmail(message);
 }
 
 function notifyReviewers_(project, submission) {

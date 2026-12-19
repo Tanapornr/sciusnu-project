@@ -25,6 +25,7 @@ const context = {
     }
   },
   MailApp: { sendEmail: () => {} },
+  Session: { getEffectiveUser: () => ({ getEmail: () => 'sciusnu@nu.ac.th' }) },
   CalendarApp: { getDefaultCalendar: () => ({ createEvent: () => ({ getId: () => 'event-1' }) }) },
   console
 };
@@ -237,6 +238,41 @@ assert.deepEqual(auditEvents[0], { actor: 'unknown@nu.ac.th', action: 'login_fai
 assert.equal(JSON.stringify(auditEvents).includes('secret123'), false, 'password must not enter the audit log');
 context.logout_(teacherA);
 assert.equal(auditEvents[1].action, 'logout');
+
+const oneMinuteEvents = [];
+const oneMinuteMails = [];
+context.CalendarApp = { getDefaultCalendar: () => ({ createEvent: (title, start, end, options) => {
+  oneMinuteEvents.push({ title, start, end, options });
+  return { getId: () => 'one-minute-event' };
+} }) };
+context.MailApp = { getRemainingDailyQuota: () => 5, sendEmail: message => oneMinuteMails.push(message) };
+assert.throws(() => context.runOneMinuteDemo_({ role: 'student', userId: '111' }), /ผู้ดูแลระบบ/);
+const oneMinuteResult = context.runOneMinuteDemo_({ role: 'admin', userId: 'admin' });
+assert.equal(oneMinuteResult.recipient, 'tanapornr68@nu.ac.th');
+assert.equal(oneMinuteResult.emailSent, true);
+assert.equal(oneMinuteResult.calendarCreated, true);
+assert.equal(oneMinuteEvents[0].options.guests, 'tanapornr68@nu.ac.th');
+assert.equal(oneMinuteEvents[0].options.sendInvites, true);
+assert.equal(oneMinuteMails[0].to, 'tanapornr68@nu.ac.th');
+assert.equal(oneMinuteResult.calendarAttachmentSent, true);
+assert.equal(oneMinuteMails[0].attachments.length, 1);
+assert.ok(new Date(oneMinuteResult.dueDate).getTime() - Date.now() <= 60000);
+assert.ok(auditEvents.some(event => event.action === 'runOneMinuteDemo'));
+const demoProperties = new Map();
+context.PropertiesService = { getScriptProperties: () => ({
+  getProperty: key => demoProperties.get(key) || '',
+  setProperty: (key, value) => demoProperties.set(key, value)
+}) };
+context.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };
+const submissionCard = context.route_({ action: 'sendDemoCard', payload: { kind: 'submission' } });
+assert.equal(submissionCard.recipient, 'tanapornr68@nu.ac.th');
+assert.equal(oneMinuteMails.at(-1).to, 'tanapornr68@nu.ac.th');
+assert.throws(() => context.sendDemoCard_({ kind: 'submission' }), /10 วินาที/);
+context.sendDemoCard_({ kind: 'revision', note: '<script>alert(1)</script>' });
+assert.match(oneMinuteMails.at(-1).htmlBody, /&lt;script&gt;/);
+assert.doesNotMatch(oneMinuteMails.at(-1).htmlBody, /<script>/);
+context.sendDemoCard_({ kind: 'approval' });
+assert.match(oneMinuteMails.at(-1).htmlBody, /#166534/);
 
 const writtenRows = [];
 context.appendRow_ = realAppendRow;

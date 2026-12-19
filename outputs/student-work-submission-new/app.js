@@ -60,6 +60,7 @@ const elements = {
   deadlineAt: document.getElementById('deadlineAt'),
   installAutomationButton: document.getElementById('installAutomationButton'),
   scanDeadlinesButton: document.getElementById('scanDeadlinesButton'),
+  runOneMinuteDemoButton: document.getElementById('runOneMinuteDemoButton'),
   generateAccountsButton: document.getElementById('generateAccountsButton'),
   generatedCredential: document.getElementById('generatedCredential'),
   toast: document.getElementById('toast')
@@ -279,6 +280,7 @@ function bindEvents() {
   elements.deadlineForm?.addEventListener('submit', handleUpdateDeadline);
   elements.installAutomationButton?.addEventListener('click', handleInstallDeadlineAutomation);
   elements.scanDeadlinesButton?.addEventListener('click', handleScanDeadlines);
+  elements.runOneMinuteDemoButton?.addEventListener('click', handleRunOneMinuteDemo);
   elements.generateAccountsButton.addEventListener('click', handleGenerateStudentAccounts);
 
   document.querySelectorAll('.nav-item').forEach(button => {
@@ -460,7 +462,9 @@ async function handleSubmitWork(event) {
     });
     elements.submitForm.reset();
     updateSelectedProjectTitle();
-    toast(isDemoMode() ? 'ส่งงานแล้ว สมาชิกในกลุ่มเห็นสถานะเดียวกัน' : `ส่งงานแล้ว สมาชิกในกลุ่มเห็นสถานะเดียวกัน · แจ้งอีเมลเพื่อน ${result.teammateEmailsSent || 0} คน`);
+    toast(isDemoMode()
+      ? `ส่งงานแล้ว สมาชิกในกลุ่มเห็นสถานะเดียวกัน${result.demoEmailSent ? ' · ส่งการ์ดสาธิตทางอีเมลแล้ว' : result.demoEmailError ? ' · อีเมลสาธิต: ' + result.demoEmailError : ''}`
+      : `ส่งงานแล้ว สมาชิกในกลุ่มเห็นสถานะเดียวกัน · แจ้งอีเมลเพื่อน ${result.teammateEmailsSent || 0} คน`);
     await loadDashboard();
     switchView('overview');
   } catch (error) {
@@ -480,8 +484,9 @@ async function reviewSubmission(form) {
   const label = button.textContent;
   setBusy(button, true, 'กำลังบันทึก...');
   try {
-    await api('reviewSubmission', { submissionId, status, note });
-    toast(status === 'อนุมัติ' ? 'อนุมัติงานแล้ว' : 'ส่งงานกลับให้นักเรียนแก้ไขแล้ว');
+    const result = await api('reviewSubmission', { submissionId, status, note });
+    toast((status === 'อนุมัติ' ? 'อนุมัติงานแล้ว' : 'ส่งงานกลับให้นักเรียนแก้ไขแล้ว') +
+      (result.demoEmailSent ? ' · ส่งการ์ดสาธิตทางอีเมลแล้ว' : result.demoEmailError ? ' · อีเมลสาธิต: ' + result.demoEmailError : ''));
     await loadDashboard();
   } catch (error) {
     toast(error.message, true);
@@ -592,6 +597,27 @@ async function handleScanDeadlines() {
     toast(isDemoMode() ? 'สแกนกำหนดส่งเสร็จแล้ว' : `สแกนเสร็จ ส่งอีเมล ${result.sent || 0} ฉบับ`);
   } catch (error) {
     toast(error.message, true);
+  }
+}
+
+async function handleRunOneMinuteDemo() {
+  const button = elements.runOneMinuteDemoButton;
+  const box = document.getElementById('oneMinuteDemoResult');
+  if (!button || !box) return;
+  button.disabled = true;
+  box.textContent = 'กำลังเตรียมอีเมลและกิจกรรมปฏิทิน…';
+  try {
+    const result = await api('runOneMinuteDemo');
+    const time = new Date(result.dueDate).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+    box.textContent = isDemoMode() && !PRESENTER_MODE
+      ? `ตัวอย่างหน้าจอ · หากใช้บัญชีแอดมินในระบบปกติ ระบบจะส่งอีเมลและคำเชิญ Calendar ถึง ${result.recipient} สำหรับกำหนดส่ง ${time}`
+      : `อีเมล: ${result.emailSent ? 'ส่งจากระบบแล้ว' : 'ส่งไม่สำเร็จ'} · ไฟล์ปฏิทิน: ${result.calendarAttachmentSent ? 'แนบไปกับอีเมลแล้ว' : 'ไม่สำเร็จ'} · Google Calendar: ${result.calendarCreated ? 'สร้างและส่งคำเชิญแล้ว' : 'ยังสร้างโดยตรงไม่ได้'} · เริ่ม ${time} · ผู้รับ ${result.recipient}${result.errors?.length ? ' · ' + result.errors.join(' · ') : ''}`;
+    toast(isDemoMode() && !PRESENTER_MODE ? 'แสดงผลตัวอย่างแล้ว' : 'ดำเนินการสาธิตแล้ว', !!result.errors?.length);
+  } catch (error) {
+    box.textContent = error.message;
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -2181,6 +2207,22 @@ async function api(action, payload = {}) {
   return data.data || {};
 }
 
+async function sendPresenterDemoCard(kind, note = '') {
+  if (!PRESENTER_MODE || !CONFIG.APPS_SCRIPT_URL) return {};
+  try {
+    const response = await fetch(CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'sendDemoCard', payload: { kind, note } })
+    });
+    const result = await response.json();
+    if (!result.ok) throw new Error(result.message || 'ส่งอีเมลไม่สำเร็จ');
+    return { ...result.data, demoEmailSent: !!result.data?.emailSent };
+  } catch (error) {
+    return { demoEmailError: error.message || String(error) };
+  }
+}
+
 function triggerProfilePhotoPicker() {
   const user = state.auth?.user;
   if (!user) return;
@@ -2806,7 +2848,7 @@ async function demoApi(action, payload) {
     const advisorEmail = findDemoUser(store, project.advisorId)?.email;
     if (advisorEmail) store.notifications.unshift({ projectId: project.projectId, processId: stageId, kind: 'review', sentAt: now, recipients: [advisorEmail] });
     setDemoStore(store);
-    return { ok: true, teammateEmailsSent: 0 };
+    return { ok: true, teammateEmailsSent: 0, ...await sendPresenterDemoCard('submission') };
   }
 
   if (action === 'reviewSubmission') {
@@ -2827,7 +2869,7 @@ async function demoApi(action, payload) {
     const resultEmails = [...splitValues(project.studentIds).map(id => findDemoUser(store, id)?.email), findDemoUser(store, project.coAdvisorId)?.email, findDemoUser(store, project.schoolAdvisorId)?.email].filter(Boolean);
     if (resultEmails.length) store.notifications.unshift({ projectId: project.projectId, processId: submissionStageId(submission), kind: 'review_result', resultStatus: payload.status, sentAt: submission.updatedAt, recipients: [...new Set(resultEmails)] });
     setDemoStore(store);
-    return { ok: true };
+    return { ok: true, ...await sendPresenterDemoCard(payload.status === 'อนุมัติ' ? 'approval' : 'revision', payload.note) };
   }
 
   if (action === 'sendReminder') {
@@ -2861,6 +2903,12 @@ async function demoApi(action, payload) {
 
   if (action === 'scanDeadlinesNow') {
     return { sent: 0 };
+  }
+
+  if (action === 'runOneMinuteDemo') {
+    if (state.auth.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบเท่านั้น');
+    const live = await sendPresenterDemoCard('one_minute');
+    return { recipient: 'tanapornr68@nu.ac.th', dueDate: live.dueDate || new Date(Date.now() + 60000).toISOString(), emailSent: !!live.emailSent, calendarCreated: !!live.calendarCreated, calendarAttachmentSent: !!live.calendarAttachmentSent, errors: live.demoEmailError ? [live.demoEmailError] : live.errors || [] };
   }
 
   if (action === 'createUser') {
