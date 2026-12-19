@@ -100,6 +100,7 @@ function route_(request) {
   var payload = request.payload || {};
 
   if (action === 'login') return login_(payload);
+  if (action === 'exchangeEmailLink') return exchangeEmailLink_(payload);
   if (action === 'sendDemoCard') return sendDemoCard_(payload);
 
   var user = requireUser_(request.token);
@@ -1300,7 +1301,8 @@ function notifyReviewers_(project, submission) {
       badge: 'งานใหม่', title: 'มีงานใหม่รอตรวจ', greeting: 'เรียน ' + (recipient.name || 'อาจารย์'),
       description: isMain ? 'นักเรียนส่งไฟล์แล้ว กรุณาเปิดระบบเพื่อตรวจงานและบันทึกผล' : 'นักเรียนส่งไฟล์แล้ว คุณสามารถเปิดดูไฟล์และประวัติการส่งแก้ไขได้', project: project,
       details: [['งานที่ส่ง', submission.workType], ['ผู้ส่ง', submission.studentNames], ['บทบาท', isMain ? 'อาจารย์ที่ปรึกษาหลัก' : (accountMatches_(recipient, project.coAdvisorId) ? 'อาจารย์ที่ปรึกษาร่วม' : 'อาจารย์ที่ปรึกษาโรงเรียน')], ['หมายเหตุ', submission.note || '-']],
-      action: isMain ? 'เปิดงานที่รอตรวจ' : 'ดูไฟล์และประวัติ'
+      action: isMain ? 'เปิดงานที่รอตรวจ' : 'ดูไฟล์และประวัติ',
+      actionUrl: emailAccessLink_(recipient, isMain ? 'review' : 'history')
     });
   });
   recordSubmissionEmail_(project, submission, 'review', recipients);
@@ -1334,7 +1336,7 @@ function notifyTeammates_(project, submission) {
       { badge: 'ส่งงานแล้ว', title: 'เพื่อนร่วมกลุ่มส่งงานแล้ว', greeting: 'เรียน ' + (student.name || 'นักเรียน'),
         description: (submission.studentNames || 'เพื่อนร่วมกลุ่ม') + ' ส่งไฟล์เรียบร้อยแล้ว เปิดดูไฟล์และติดตามผลการตรวจได้ในระบบ', project: project,
         details: [['งานที่ส่ง', submission.workType], ['ผู้ส่ง', submission.studentNames], ['ส่งเมื่อ', formatThaiDateTime_(new Date(submission.createdAt))], ['สถานะ', waitingStatus]],
-        action: 'ดูงานของกลุ่ม' }
+        action: 'ดูงานของกลุ่ม', actionUrl: emailAccessLink_(student, 'history') }
     );
     sent += 1;
     delivered.push(student);
@@ -1398,7 +1400,8 @@ function notifyStudents_(project, submission, status, note, reviewer) {
         project: project,
         details: [['งานที่ส่ง', submission.workType], ['อาจารย์ที่ปรึกษาหลัก', advisorName], ['ผลการตรวจ', isRevision ? 'ส่งกลับให้แก้ไข' : 'อนุมัติแล้ว']],
         callout: note || (isRevision ? 'กรุณาเปิดระบบเพื่ออ่านรายละเอียดและส่งไฟล์ฉบับแก้ไข' : ''),
-        action: isRevision ? 'ดูคำแนะนำและส่งฉบับแก้ไข' : 'ดูผลการตรวจ'
+        action: isRevision ? 'ดูคำแนะนำและส่งฉบับแก้ไข' : 'ดูผลการตรวจ',
+        actionUrl: emailAccessLink_(recipient, isRevision ? 'submit' : 'history')
       });
       delivered.push(recipient);
     } catch (error) { audit_('system', 'studentReviewEmailFailed', submission.submissionId + ' | ' + recipient.email + ' | ' + String(error)); }
@@ -1428,7 +1431,8 @@ function notifyStudents_(project, submission, status, note, reviewer) {
         project: project,
         details: [['งานที่ส่ง', submission.workType], ['ผู้ตรวจ', advisorName], ['ผลการตรวจ', resultText]],
         callout: note || '',
-        action: 'ดูผลการตรวจและประวัติ'
+        action: 'ดูผลการตรวจและประวัติ',
+        actionUrl: emailAccessLink_(recipient, 'history')
       });
       delivered.push(recipient);
     } catch (error) { audit_('system', 'advisorReviewEmailFailed', submission.submissionId + ' | ' + recipient.email + ' | ' + String(error)); }
@@ -1462,7 +1466,8 @@ function sendStudentReminder_(project, submission) {
       ].join('\n'),
       { badge: 'แจ้งเตือนงาน', title: 'มีงานที่ต้องติดตาม', greeting: 'เรียน ' + (user.name || 'นักเรียน'),
         description: 'กรุณาตรวจสถานะและดำเนินการในระบบ', project: project,
-        details: [['งานล่าสุด', submission.title], ['สถานะ', submission.status]], action: 'เปิดงานของฉัน' }
+        details: [['งานล่าสุด', submission.title], ['สถานะ', submission.status]], action: 'เปิดงานของฉัน',
+        actionUrl: emailAccessLink_(user, submission.status === 'ขอแก้ไข' ? 'submit' : 'history') }
     );
     count += 1;
   });
@@ -1514,7 +1519,8 @@ function runDeadlineNotifications() {
           greeting: 'เรียน ' + (recipient.name || 'ผู้ใช้งาน'),
           description: 'ระบบช่วยเตือนกำหนดส่งของโครงงานที่ยังไม่ได้รับการอนุมัติ', project: project,
           details: [['งานที่ต้องส่ง', stage.title || progress.processId], ['กำหนดส่ง', formatThaiDateTime_(due)], ['สถานะ', 'รอการส่งหรืออนุมัติ']],
-          action: 'ดูรายละเอียดโครงงาน' }
+          action: 'ดูรายละเอียดโครงงาน',
+          actionUrl: emailAccessLink_(recipient, recipient.role === 'student' ? 'submit' : (accountMatches_(recipient, project.advisorId) ? 'review' : 'history')) }
       );
     });
     appendRow_(SHEETS.deadlineNotifications, {
@@ -2070,6 +2076,40 @@ function createToken_(user) {
   }), Utilities.Charset.UTF_8);
   var signature = sign_(body);
   return body + '.' + signature;
+}
+
+function emailAccessLink_(user, view) {
+  if (!user || !isActive_(user) || !isEmail_(user.email)) return '';
+  if (['review', 'submit', 'history'].indexOf(view) === -1) return '';
+  var secret = Utilities.getUuid() + Utilities.getUuid();
+  var key = 'EMAIL_LINK_' + sign_(secret);
+  PropertiesService.getScriptProperties().setProperty(key, JSON.stringify({
+    userId: user.userId, email: String(user.email).toLowerCase(), view: view,
+    exp: Date.now() + 60 * 60 * 1000
+  }));
+  return String(SETTINGS.webUrl).replace(/\/$/, '') + '/#emailLink=' + encodeURIComponent(secret);
+}
+
+function exchangeEmailLink_(payload) {
+  var secret = String(payload.token || '');
+  if (!/^[0-9a-f-]{72}$/i.test(secret)) throw new Error('ลิงก์อีเมลไม่ถูกต้องหรือหมดอายุ');
+  var key = 'EMAIL_LINK_' + sign_(secret);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    var properties = PropertiesService.getScriptProperties();
+    var stored = properties.getProperty(key);
+    if (!stored) throw new Error('ลิงก์อีเมลถูกใช้แล้วหรือหมดอายุ');
+    properties.deleteProperty(key);
+    var record = JSON.parse(stored);
+    if (Date.now() > Number(record.exp || 0)) throw new Error('ลิงก์อีเมลหมดอายุ');
+    var user = findUser_(record.userId);
+    if (!user || !isActive_(user) || String(user.email || '').toLowerCase() !== record.email) throw new Error('บัญชีผู้รับลิงก์ไม่พร้อมใช้งาน');
+    audit_(user.userId, 'email_link_login', record.view);
+    return { token: createToken_(user), user: safeUser_(user), view: record.view };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function readToken_(token) {

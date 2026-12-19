@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const code = fs.readFileSync(path.join(__dirname, '../outputs/student-work-submission-new/Code.gs'), 'utf8');
 const context = {
-  PropertiesService: { getScriptProperties: () => ({ getProperty: () => '' }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: () => '', setProperty: () => {}, deleteProperty: () => {} }) },
   Utilities: {
     Charset: { UTF_8: 'UTF-8' },
     getUuid: () => 'test-id',
@@ -284,9 +284,20 @@ assert.match(oneMinuteMails.at(-1).subject, /กำหนดส่งโคร�
 const demoProperties = new Map();
 context.PropertiesService = { getScriptProperties: () => ({
   getProperty: key => demoProperties.get(key) || '',
-  setProperty: (key, value) => demoProperties.set(key, value)
+  setProperty: (key, value) => demoProperties.set(key, value),
+  deleteProperty: key => demoProperties.delete(key)
 }) };
-context.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };
+context.LockService = { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) };
+const originalUuid = context.Utilities.getUuid;
+const originalFindUser = context.findUser_;
+context.Utilities.getUuid = () => '12345678-1234-1234-1234-123456789012';
+context.findUser_ = () => ({ userId: '111', email: 'one@nu.ac.th', role: 'student', active: 'TRUE' });
+const emailLink = context.emailAccessLink_({ userId: '111', email: 'one@nu.ac.th', active: 'TRUE' }, 'submit');
+const emailToken = decodeURIComponent(emailLink.split('#emailLink=')[1]);
+assert.equal(context.exchangeEmailLink_({ token: emailToken }).view, 'submit');
+assert.throws(() => context.exchangeEmailLink_({ token: emailToken }), /ถูกใช้แล้ว/);
+context.Utilities.getUuid = originalUuid;
+context.findUser_ = originalFindUser;
 const submissionCard = context.route_({ action: 'sendDemoCard', payload: { kind: 'submission' } });
 assert.equal(submissionCard.recipient, 'tanapornr68@nu.ac.th');
 assert.equal(oneMinuteMails.at(-1).to, 'tanapornr68@nu.ac.th');

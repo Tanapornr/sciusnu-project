@@ -106,6 +106,13 @@ function boot() {
   bindEvents();
   if (PRESENTER_MODE) initPresenterControls();
 
+  const emailLink = !REQUESTED_DEMO && new URLSearchParams(window.location.hash.slice(1)).get('emailLink');
+  if (emailLink) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    redeemEmailLink(emailLink);
+    return;
+  }
+
   if (hasStoredAuth(state.auth)) {
     renderLoadingShell();
     showApp();
@@ -119,6 +126,21 @@ function boot() {
     });
   } else {
     showLogin();
+  }
+}
+
+async function redeemEmailLink(token) {
+  try {
+    const response = await fetch(CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'exchangeEmailLink', payload: { token } })
+    });
+    const data = await response.json();
+    if (!data.ok) throw new Error(data.message || 'ลิงก์อีเมลหมดอายุ');
+    if (await enterAuthenticatedSession(data.data, 'email')) switchView(data.data.view);
+  } catch (error) {
+    showLogin();
+    toast(error.message || 'ลิงก์อีเมลหมดอายุ กรุณาเข้าสู่ระบบ', true);
   }
 }
 
